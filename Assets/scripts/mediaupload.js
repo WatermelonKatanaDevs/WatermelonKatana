@@ -6,7 +6,12 @@
   if (!style) {
     style = document.createElement("style");
     style.id = "media-upload-style";
-    style.textContent = [
+    (document.head || document.documentElement).appendChild(style);
+  }
+
+  // Always refresh the injected rules. A page that kept the old dialog node
+  // can also keep the old #upload-container { display:none } stylesheet.
+  style.textContent = [
       "#media-upload-backdrop { position: fixed; inset: 0; z-index: 10000; display: none; align-items: center; justify-content: center; padding: 16px; box-sizing: border-box; background: rgba(0,0,0,.65); }",
       "#upload-container { position: relative; width: min(560px, calc(100vw - 32px)); max-height: 90vh; overflow: auto; box-sizing: border-box; padding: 18px; border-radius: 12px; color: var(--palette-textcolor, #fff); background: var(--palette-background-card, #333); box-shadow: 0 12px 40px rgba(0,0,0,.45); }",
       "#upload-container h2 { margin: 0 0 14px; }",
@@ -17,9 +22,7 @@
       "#upload-container #upload-status[data-error='true'] { color: #ff8585; }",
       "#upload-container #upload-actions { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; margin-top: 12px; }",
       "#upload-container button:disabled { opacity: .6; cursor: wait; }"
-    ].join("\n");
-    (document.head || document.documentElement).appendChild(style);
-  }
+  ].join("\n");
 
   function getOrCreate(tag, id, parent) {
     var element = document.getElementById(id);
@@ -196,7 +199,17 @@
 
       if (url) setPreviewLink();
 
+      // Explicit inline styles also clear stale display:none/position rules
+      // left behind by an older instance of this uploader.
+      backdrop.style.position = "fixed";
+      backdrop.style.inset = "0";
+      backdrop.style.zIndex = "10000";
       backdrop.style.display = "flex";
+      container.style.display = "block";
+      container.style.position = "relative";
+      container.style.top = "auto";
+      container.style.left = "auto";
+      container.style.transform = "none";
       backdrop.setAttribute("aria-hidden", "false");
       link.focus();
     });
