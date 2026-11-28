@@ -981,10 +981,14 @@ async function sendComment() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ content })
     });
+    let data = {};
+    try { data = await res.json(); } catch (e) {}
+    console.log("comment response", res.status, data);
     if (res.status === 401 || res.status === 403) throw new Error("login");
-    if (!res.ok) throw new Error("HTTP " + res.status);
+    if (!res.ok) throw new Error((data.message || "HTTP " + res.status) + (data.error ? ". " + data.error : ""));
     openPost(id);
   } catch (err) {
+    console.error(err);
     if (err.message === "login") {
       msg.textContent = "You need to be logged in to comment.";
       btn.disabled = false;
@@ -996,7 +1000,7 @@ async function sendComment() {
       if (openPostId === id) openPost(id);
       return;
     }
-    msg.textContent = "Couldn\u2019t post your comment. Try again.";
+    msg.textContent = "Couldn\u2019t post your comment: " + err.message;
     btn.disabled = false;
   }
 }
