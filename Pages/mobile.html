@@ -1051,6 +1051,7 @@ async function sendComment() {
   btn.disabled = true;
   msg.textContent = "Posting…";
   try {
+    await fetch("/forum/discussion/" + encodeURIComponent(id));
     const res = await fetch(url, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
