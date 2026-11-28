@@ -309,6 +309,19 @@ html[data-theme="light"] .pc-del { color: #111; }
 .auth-btn.danger { color: #ff6b6b; }
 .pv-owner:empty { display: none; }
 .pv-owner { margin-bottom: 18px; }
+
+.err-link { background: none; border: 0; padding: 0; margin-left: 4px; color: #4facfe; text-decoration: underline; font-size: inherit; cursor: pointer; }
+.err-overlay { position: fixed; inset: 0; z-index: 10002; background: rgba(0,0,0,.6); display: flex; align-items: center; justify-content: center; padding: 20px; }
+.err-box { background: #2a2a2a; color: #fff; border-radius: 16px; padding: 16px; width: 100%; max-width: 420px; max-height: 80vh; display: flex; flex-direction: column; text-align: left; user-select: text; -webkit-user-select: text; }
+.err-box h3 { color: #ff6b6b; font-size: 1.1rem; margin-bottom: 8px; }
+.err-box p { font-size: .9rem; margin-bottom: 10px; opacity: .9; }
+.err-box pre { background: #1a1a1a; border-radius: 10px; padding: 10px; font-size: .75rem; line-height: 1.4; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; flex: 1 1 auto; margin-bottom: 12px; }
+.err-actions { display: flex; gap: 8px; }
+.err-actions button { flex: 1; padding: 10px; border-radius: 14px; border: 0; font-weight: bold; background: #00e676; color: #111; }
+.err-actions button.alt { background: #3a3a3a; color: #fff; }
+html[data-theme="light"] .err-box { background: #fff; color: #111; }
+html[data-theme="light"] .err-box pre { background: #f2f2f2; }
+html[data-theme="light"] .err-actions button.alt { background: #e6e6e6; color: #111; }
 </style>
 </head>
 <body>
@@ -965,6 +978,66 @@ async function commentLanded(id, before) {
   return false;
 }
 
+  const STATUS_HINTS = {
+  400: "The server rejected the request as malformed. The comment data may not match what it expects, or it failed a validation rule.",
+  401: "You aren't logged in.",
+  403: "You don't have permission to comment.",
+  404: "The post or the comment route wasn't found.",
+  405: "The server doesn't accept this request method on that route.",
+  413: "The comment is too large.",
+  429: "You're sending comments too fast. Wait a moment and try again.",
+  500: "The server hit an internal error."
+};
+
+function showErrorDetails(info) {
+  const old = document.getElementById("err-modal");
+  if (old) old.remove();
+
+  const hint = info.status
+    ? (STATUS_HINTS[info.status] || (info.status >= 500 ? "The server had a problem." : "The request was rejected."))
+    : "The request never got a response. Check your connection.";
+
+  const details = [
+    "Status: " + (info.status ? info.status + " " + (info.statusText || "") : "No response"),
+    "URL: " + info.url,
+    "Method: POST",
+    "Time: " + new Date().toLocaleString(),
+    "Error: " + (info.message || "none"),
+    "Server response: " + (info.body ? info.body.slice(0, 500) : "(empty)")
+  ].join("\n");
+
+  const overlay = document.createElement("div");
+  overlay.id = "err-modal";
+  overlay.className = "err-overlay";
+  const box = document.createElement("div");
+  box.className = "err-box";
+  const h = document.createElement("h3");
+  h.textContent = "Why your comment failed";
+  const p = document.createElement("p");
+  p.textContent = hint;
+  const pre = document.createElement("pre");
+  pre.textContent = details;
+  const actions = document.createElement("div");
+  actions.className = "err-actions";
+  const copy = document.createElement("button");
+  copy.type = "button";
+  copy.className = "alt";
+  copy.textContent = "Copy";
+  copy.addEventListener("click", async () => {
+    try { await navigator.clipboard.writeText(details); copy.textContent = "Copied"; }
+    catch (e) { copy.textContent = "Copy failed"; }
+  });
+  const close = document.createElement("button");
+  close.type = "button";
+  close.textContent = "Close";
+  close.addEventListener("click", () => overlay.remove());
+  overlay.addEventListener("click", e => { if (e.target === overlay) overlay.remove(); });
+  actions.append(copy, close);
+  box.append(h, p, pre, actions);
+  overlay.appendChild(box);
+  document.body.appendChild(overlay);
+}
+
 async function sendComment() {
   const input = document.getElementById("pv-input");
   const btn = document.getElementById("pv-send");
@@ -973,22 +1046,25 @@ async function sendComment() {
   if (!content || btn.disabled) return;
   const id = openPostId;
   const before = document.querySelectorAll("#pv-comments .pv-comment").length;
+  const url = "/api/forum/comment/" + encodeURIComponent(id);
+  const info = { url, status: 0, statusText: "", body: "", message: "" };
   btn.disabled = true;
   msg.textContent = "Posting…";
   try {
-    const res = await fetch("/api/forum/comment/" + encodeURIComponent(id), {
+    const res = await fetch(url, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ content })
     });
-    let data = {};
-    try { data = await res.json(); } catch (e) {}
-    console.log("comment response", res.status, data);
+    info.status = res.status;
+    info.statusText = res.statusText;
+    info.body = await res.text();
     if (res.status === 401 || res.status === 403) throw new Error("login");
-    if (!res.ok) throw new Error((data.message || "HTTP " + res.status) + (data.error ? ". " + data.error : ""));
+    if (!res.ok) throw new Error("HTTP " + res.status);
     openPost(id);
   } catch (err) {
-    console.error(err);
+    console.error(err, info);
+    info.message = err.message;
     if (err.message === "login") {
       msg.textContent = "You need to be logged in to comment.";
       btn.disabled = false;
@@ -1000,7 +1076,13 @@ async function sendComment() {
       if (openPostId === id) openPost(id);
       return;
     }
-    msg.textContent = "Couldn\u2019t post your comment: " + err.message;
+    msg.textContent = "Couldn\u2019t post your comment.";
+    const link = document.createElement("button");
+    link.type = "button";
+    link.className = "err-link";
+    link.textContent = "Find out why";
+    link.addEventListener("click", () => showErrorDetails(info));
+    msg.appendChild(link);
     btn.disabled = false;
   }
 }
