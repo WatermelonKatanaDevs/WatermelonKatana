@@ -310,7 +310,8 @@ html[data-theme="light"] .pc-del { color: #111; }
 .pv-owner:empty { display: none; }
 .pv-owner { margin-bottom: 18px; }
 
-.err-link { background: none; border: 0; padding: 0; margin-left: 4px; color: #4facfe; text-decoration: underline; font-size: inherit; cursor: pointer; }
+.err-link { margin-left: 4px; color: #4facfe; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.err-link:active { opacity: .6; }
 .err-overlay { position: fixed; inset: 0; z-index: 10002; background: rgba(0,0,0,.6); display: flex; align-items: center; justify-content: center; padding: 20px; }
 .err-box { background: #2a2a2a; color: #fff; border-radius: 16px; padding: 16px; width: 100%; max-width: 420px; max-height: 80vh; display: flex; flex-direction: column; text-align: left; user-select: text; -webkit-user-select: text; }
 .err-box h3 { color: #ff6b6b; font-size: 1.1rem; margin-bottom: 8px; }
@@ -322,6 +323,7 @@ html[data-theme="light"] .pc-del { color: #111; }
 html[data-theme="light"] .err-box { background: #fff; color: #111; }
 html[data-theme="light"] .err-box pre { background: #f2f2f2; }
 html[data-theme="light"] .err-actions button.alt { background: #e6e6e6; color: #111; }
+html[data-theme="light"] .err-link { color: #0a7cff; }
 </style>
 </head>
 <body>
