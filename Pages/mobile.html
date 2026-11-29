@@ -611,7 +611,7 @@ async function loadNextPage(state) {
   const firstPage = requestedPage === 1;
   state.loading = true;
   state.sentinel.hidden = false;
-  state.sentinel.textContent = firstPage ? "";
+  state.sentinel.textContent = firstPage ? "" : "";
   if (firstPage) {
     state.status.style.display = "";
     state.status.textContent = "Loading…";
