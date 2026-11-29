@@ -1,6 +1,15 @@
 (function () {
   function initializeMediaUpload() {
     var container = document.getElementById("upload-container");
+
+    // A popup created by the previous backdrop-based build may still be
+    // nested inside a hidden backdrop if the page reused its DOM.
+    if (container && container.parentElement && container.parentElement.id === "media-upload-backdrop") {
+      var staleBackdrop = container.parentElement;
+      (document.body || document.documentElement).appendChild(container);
+      if (staleBackdrop.parentNode) staleBackdrop.parentNode.removeChild(staleBackdrop);
+    }
+
     if (!container) {
       var style = document.createElement("style");
       style.id = "media-upload-style";
