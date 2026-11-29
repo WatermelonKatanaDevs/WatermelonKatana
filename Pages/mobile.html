@@ -330,6 +330,19 @@ html[data-theme="light"] .err-link { color: #0a7cff; }
 .home-tab-content.active { display: flex; }
 
 .anon-title { color: #00e676 !important; }
+
+#app-title { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+#app-title:active { opacity: .7; }
+
+.about-content h1 { font-size: 1.6rem; color: #00e676; margin: 6px 0 10px; }
+.about-content h2 { font-size: 1.2rem; color: #00e676; margin: 20px 0 8px; text-align: left; }
+.about-content h3 { font-size: 1rem; margin: 16px 0 6px; }
+.about-content p { font-size: .95rem; line-height: 1.55; margin-bottom: 12px; opacity: .9; }
+.about-content ul { margin: 0 0 12px 20px; font-size: .95rem; line-height: 1.55; }
+.about-content a { color: #ffb3c7; }
+html[data-theme="light"] .about-content h1,
+html[data-theme="light"] .about-content h2 { color: #00a152; }
+html[data-theme="light"] .about-content a { color: #e0507a; }
 </style>
 </head>
 <body>
@@ -434,6 +447,15 @@ html[data-theme="light"] .err-link { color: #0a7cff; }
   <div class="pv-scroll" id="compose-scroll"></div>
 </div>
 
+<div class="post-view" id="about-view">
+  <div class="pv-top"><button class="pv-back" id="av-back">Back</button><span>Hidden :)</span></div>
+  <div class="pv-scroll" id="about-scroll">
+    <div class="about-content">
+      <h1>Looks like you clicked the logo text!</h1>
+    </div>
+  </div>
+</div>
+
 <div class="a2hs" id="a2hs" hidden>
   <div class="a2hs-title">Get a better experience</div>
   <div class="a2hs-text" id="a2hs-text"></div>
@@ -447,6 +469,22 @@ html[data-theme="light"] .err-link { color: #0a7cff; }
 <script src="/scripts/markdown.js"></script>
 <script src="/scripts/mediaupload.js"></script>
 <script>
+const aboutView = document.getElementById("about-view");
+const aboutScroll = document.getElementById("about-scroll");
+
+function openAbout() {
+  aboutView.classList.add("open");
+  aboutScroll.scrollTop = 0;
+  if (!history.state?.about) history.pushState({ about: true }, "");
+}
+function closeAbout() {
+  aboutView.classList.remove("open");
+}
+document.getElementById("app-title").addEventListener("click", openAbout);
+document.getElementById("av-back").addEventListener("click", () => {
+  if (history.state?.about) history.back(); else closeAbout();
+});
+
 // Claudes Plan ngl
 applyTheme(themeNow());
 if (window.lucide) lucide.createIcons();
@@ -2040,6 +2078,7 @@ window.addEventListener("popstate", () => {
   closePost();
   closeNotifs();
   closeCompose();
+  closeAbout();
   currentIndex = pageForPath();
   updateSlidePosition();
   syncChatTab();
