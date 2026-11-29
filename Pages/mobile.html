@@ -324,6 +324,12 @@ html[data-theme="light"] .err-box { background: #fff; color: #111; }
 html[data-theme="light"] .err-box pre { background: #f2f2f2; }
 html[data-theme="light"] .err-actions button.alt { background: #e6e6e6; color: #111; }
 html[data-theme="light"] .err-link { color: #0a7cff; }
+
+.home-tab-bar { display: flex; justify-content: center; gap: 10px; margin-bottom: 15px; }
+.home-tab-content { display: none; flex-direction: column; width: 100%; }
+.home-tab-content.active { display: flex; }
+
+.anon-title { color: #00e676 !important; }
 </style>
 </head>
 <body>
@@ -337,16 +343,27 @@ html[data-theme="light"] .err-link { color: #0a7cff; }
 <div class="viewport" id="viewport">
   <div class="slider-track animate" id="track">
     <main class="page" id="page-home">
-      <h2>Featured Projects</h2>
-      <div class="status" id="featured-status">Loading…</div>
-      <div class="project-grid" id="featured-grid"></div>
+  <div class="home-tab-bar" id="home-tabs">
+    <button class="chat-tab-btn active" data-home="featured" type="button">Featured</button>
+    <button class="chat-tab-btn" data-home="latest" type="button">Latest</button>
+  </div>
 
-      <h2>Latest Projects</h2>
-      <div class="status" id="latest-status">Loading…</div>
-      <div class="project-grid" id="latest-grid"></div>
+  <div class="home-tab-content active" id="home-latest">
+    <h2>Latest Projects</h2>
+    <div class="status" id="latest-status">Loading…</div>
+    <div class="project-grid" id="latest-grid"></div>
+  </div>
+      
+  <div class="home-tab-content" id="home-featured">
+    <h2>Featured Projects</h2>
+    <div class="status" id="featured-status">Loading…</div>
+    <div class="project-grid" id="featured-grid"></div>
+  </div>
 
-      <p>Upload your projects, interact with other projects, chat with friends and more! We have a large gallery of games and a growing user base. Help us by posting your games or playing other people's games.</p>
-    </main>
+  
+
+  <p>Upload your projects, interact with other projects, chat with friends and more! We have a large gallery of games and a growing user base. Help us by posting your games or playing other people's games.</p>
+</main>
 
     <main class="page" id="page-profile">
       <div id="profile-root"></div>
@@ -601,6 +618,7 @@ async function loadNextPage(state) {
       state.sentinel.hidden = false;
       requestAnimationFrame(() => {
         if (infiniteLists.get(state.id) !== state || state.loading || !state.hasMore) return;
+        if (!state.sentinel.offsetParent) return;
         const rootBounds = state.root.getBoundingClientRect();
         const sentinelBounds = state.sentinel.getBoundingClientRect();
         if (sentinelBounds.top <= rootBounds.bottom + 500 && sentinelBounds.bottom >= rootBounds.top - 500) {
@@ -653,6 +671,12 @@ function makeCard(p) {
   a.append(thumb, info);
   return a;
 }
+
+document.querySelectorAll("#home-tabs button").forEach(b => b.addEventListener("click", () => {
+  document.querySelectorAll("#home-tabs button").forEach(x => x.classList.toggle("active", x === b));
+  document.querySelectorAll(".home-tab-content").forEach(c => c.classList.toggle("active", c.id === "home-" + b.dataset.home));
+  document.getElementById("page-home").scrollTop = 0;
+}));
 
 function loadProjects(path, gridId, statusId, emptyText) {
   const grid = document.getElementById(gridId);
@@ -1596,6 +1620,12 @@ function renderSettings() {
       </form>
     </div>
     <div class="set-card">
+  <div class="set-title">Anonymous mode</div>
+  <div class="set-row">Posts and comments you make while this is on are shown under an anonymous alias.</div>
+  <label class="check-row"><input type="checkbox" id="set-anon" ${u.anonymous ? "checked" : ""}> Enable anonymous mode</label>
+  <div class="set-msg" id="set-anon-msg"></div>
+    </div>
+    <div class="set-card">
       <div class="set-title">Change password</div>
       <form class="auth-form" id="set-password">
         <input class="auth-input" name="current" type="password" placeholder="Current password" required autocomplete="current-password">
@@ -1628,6 +1658,7 @@ function renderSettings() {
   on("set-profile", "submit", saveProfile);
   on("set-password", "submit", changePassword);
   on("set-logout", "click", logout);
+  on("set-anon", "change", toggleAnonymous);
 }
 
 async function saveProfile(e) {
@@ -1638,12 +1669,16 @@ async function saveProfile(e) {
   setMsg(msg, "Saving…", true);
   try {
     await jsonRequest("PUT", "/api/auth/update", {
-      username: f.elements.username.value.trim(),
-      avatar: u.avatar,
-      banner: u.banner,
-      biography: f.elements.biography.value,
-      mature: f.elements.mature.checked
-    });
+  username: f.elements.username.value.trim(),
+  avatar: u.avatar,
+  banner: u.banner,
+  biography: f.elements.biography.value,
+  mature: f.elements.mature.checked,
+  avatarpos: u.avatarpos,
+  bannerpos: u.bannerpos,
+  flair: u.flair,
+  anonymous: u.anonymous
+});
     await loadAuth();
     renderProfile();
     renderSettings();
@@ -1651,6 +1686,59 @@ async function saveProfile(e) {
   } catch (err) {
     setMsg(msg, err.message, false);
   }
+}
+
+async function savePref(key, value) {
+  const u = authData && authData.auth ? authData.user : null;
+  if (!u) throw new Error("Not signed in!");
+  const body = {
+    username: u.username,
+    biography: u.biography,
+    avatar: u.avatar,
+    banner: u.banner,
+    mature: u.mature,
+    avatarpos: u.avatarpos,
+    bannerpos: u.bannerpos,
+    flair: u.flair
+  };
+  body[key] = value;
+  await jsonRequest("PUT", "/api/auth/update", body);
+  u[key] = value;
+}
+
+async function toggleAnonymous(e) {
+  const box = e.target, want = box.checked;
+  const msg = document.getElementById("set-anon-msg");
+  box.disabled = true;
+  setMsg(msg, "Saving…", true);
+  try {
+    await savePref("anonymous", want);
+    setMsg(msg, want ? "Anonymous mode is on." : "Anonymous mode is off.", true);
+    if (want) showAnonPopup();
+  } catch (err) {
+    box.checked = !want;
+    setMsg(msg, err.message, false);
+  } finally {
+    box.disabled = false;
+  }
+}
+
+function showAnonPopup() {
+  const old = document.getElementById("anon-modal");
+  if (old) old.remove();
+  const overlay = document.createElement("div");
+  overlay.id = "anon-modal";
+  overlay.className = "err-overlay";
+  overlay.innerHTML = `
+    <div class="err-box">
+      <h3 class="anon-title">Anonymous mode is on</h3>
+      <p>Posts and comments you make while anonymous mode is on are shown under an anonymous alias instead of your username and profile picture.</p>
+      <p><strong>Never reveal your identity while in anonymous mode.</strong> You only get <strong>one</strong> anonymous ID, so it stays the same every time. If anyone connects it to you, that link is permanent.</p>
+      <div class="err-actions"><button type="button" id="anon-ok">I understand</button></div>
+    </div>`;
+  overlay.addEventListener("click", e => { if (e.target === overlay) overlay.remove(); });
+  document.body.appendChild(overlay);
+  document.getElementById("anon-ok").addEventListener("click", () => overlay.remove());
 }
 
 async function changePassword(e) {
