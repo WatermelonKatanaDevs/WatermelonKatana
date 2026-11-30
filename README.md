@@ -19,7 +19,7 @@ Since 2024, we’ve been on a mission to create an open, inclusive platform for 
 
 At WatermelonKatana, we believe everyone has the power to create. Whether you're a passionate coder, an aspiring game developer, or someone exploring new ideas, our platform provides the tools and community to bring your visions to life. Join us in empowering creativity through code.
 
-Visit our platform to explore, create, and connect: [WatermelonKatana](https://watermelonkatana.com/).
+Visit our platform to explore, create, and connect: [WatermelonKatana](https://watermelonkatanadevs.github.io/WatermelonKatana/Pages/index.html).
 
 ---
 
