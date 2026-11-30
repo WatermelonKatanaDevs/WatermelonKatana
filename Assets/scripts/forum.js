@@ -30,7 +30,7 @@ async function createPost(post,data,txt,name,reload) {
   await listComments(commentlist,Array.isArray(data.comments) ? data.comments : [],tok.user,commentEvents(name,reload));
   const display = document.querySelector("#display");
   if (!tok.user) return;
-  document.body.insertAdjacentHTML('beforeend', `
+  document.body.innerHTML += `
   <div id="reply">
     <div class="comment-top">
       <span class="comment-avatar">${focalimg(tok.user.avatar, tok.user.avatarpos)}</span>
