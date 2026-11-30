@@ -309,6 +309,11 @@ textarea.auth-input { min-height: 140px; resize: vertical; font-family: inherit;
 .auth-btn.danger { color: #ff6b6b; }
 .auth-btn:disabled { opacity: .5; }
 
+/* Link-style buttons: keep text readable on :hover/:active */
+a.auth-btn, a.auth-btn:hover, a.auth-btn:active { color: #111; }
+a.auth-btn.alt, a.auth-btn.alt:hover, a.auth-btn.alt:active { color: #fff; }
+.contribute-card .auth-btn { margin-top: 8px; }
+
 /* ---- Error banner ---- */
 .auth-error {
   background: rgba(255, 77, 79, 0.9);
