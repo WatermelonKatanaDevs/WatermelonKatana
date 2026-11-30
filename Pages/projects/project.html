@@ -116,6 +116,8 @@
           if (reload) return;
 
           const game = document.querySelector("#game");
+          game.style.width = "calc(100vw - 30px - 2.5em)";
+          game.style.height = "calc(100vh - 15px - 2.5em)";
           let optimalResize = null;
           function applyOptimalViewSize() {
             const settings = data.optimalViewSize;
@@ -124,16 +126,12 @@
             const height = Number(settings.height);
             if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) return false;
             if (settings.mode === "fixed") {
-              game.style.width = Math.round(width) + "px";
-              game.style.height = Math.round(height) + "px";
               return true;
             }
             const fontSize = parseFloat(getComputedStyle(document.body).fontSize) || 16;
             const availableWidth = Math.max(1, window.innerWidth - 30 - 2.5 * fontSize);
             const availableHeight = Math.max(1, window.innerHeight - 15 - 2.5 * fontSize);
             const scale = Math.min(availableWidth / width, availableHeight / height);
-            game.style.width = Math.max(1, Math.floor(width * scale)) + "px";
-            game.style.height = Math.max(1, Math.floor(height * scale)) + "px";
             return true;
           }
           function watchOptimalViewSize() {
@@ -145,26 +143,13 @@
           switch (data.platform) {
             case "editor":
               game.src = location.origin + "/editor/project/" + pid + "/deployment";
-              game.style.width = "calc(100vw - 30px - 2.5em)";
-              game.style.height = "calc(100vh - 15px - 2.5em)";
               break;
             case "cdo":
               //do magic
               game.src = location.origin + "/turbowarp?u=" + data.link;
-              /*
-              if (data.link.match(/^https:\/\/studio\.code\.org\/projects\/applab/) !== null) {
-                game.style.width = "calc(-2.5em - 2px + 71vmin)";
-                game.style.height = "calc(-2.5em - 15px + 99vmin)";
-              } else {
-                game.style.width = "calc(100vmin - 15px - 2.5em)";
-                game.style.height = "calc(100vmin - 15px - 2.5em)";
-              }
-              */
               break;
             case "scratch":
               game.src = data.link + "/embed";
-              game.style.width = "calc(100vw - 30px - 2.5em)";
-              game.style.height = "calc(100vh - 15px - 2.5em)";
               break;
             case "khan":
               var fontSize = parseFloat(
@@ -175,8 +160,6 @@
               var wid = Math.max(window.innerWidth - 30 - 2.5 * fontSize, 600);
               var hig = Math.max(window.innerHeight - 15 - 2.5 * fontSize, 600);
               game.src = `${data.link}/embedded?embed=yes&editor=no&buttons=no&author=no&width=${wid}&height=${hig}`;
-              game.style.width = "calc(100vw - 30px - 2.5em)";
-              game.style.height = "calc(100vh - 15px - 2.5em)";
               break;
             case "wk":
               const configPattern = /(\w+)(?:\s*=\s*["'])([^"']+)/g;
@@ -220,8 +203,6 @@
                   <\/body>
                   <\/html>
               `;
-              game.style.width = config.width || "calc(100vmin - 15px - 2.5em)";
-              game.style.height = config.height || "calc(100vmin - 15px - 2.5em)";
               break;
             case "swf":
               game.srcdoc = `
@@ -246,13 +227,9 @@
                   <\/body>
                 <\/html>
                 `;
-              game.style.width = "calc(100vw - 30px - 2.5em)";
-              game.style.height = "calc(100vh - 15px - 2.5em)";
               break;
             default:
               game.src = data.link;
-              game.style.width = "calc(100vw - 30px - 2.5em)";
-              game.style.height = "calc(100vh - 15px - 2.5em)";
               break;
           }
           applyOptimalViewSize();
