@@ -664,8 +664,10 @@ function renderPost(post, extraComments) {
     <div id="pv-comments"></div>
     <div class="pv-form">
       <textarea id="pv-input" placeholder="Write a comment…"></textarea>
+      <div style="display:flex;align-items:center;gap:8px">
       <button id="pv-send">Post comment</button>
       <i data-lucide="image-up"></i>
+      </div>
       <div class="pv-msg" id="pv-msg"></div>
     </div>`;
   document.getElementById("pv-poster").appendChild(posterRow(post));
