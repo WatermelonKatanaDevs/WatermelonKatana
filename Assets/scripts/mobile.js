@@ -1,29 +1,219 @@
+/* ==========================================================================
+   WatermelonKatana mobile app script
+   Sections:
+    1. DOM references & shared state
+    2. Utilities
+    3. API layer & infinite lists
+    4. Shared UI builders (project card, poster row, forum card)
+    5. Home & Search
+    6. Forum list
+    7. Forum post view (comments, swipe-to-reply, delete)
+    8. Auth state & notifications
+    9. Profile (login / account)
+   10. Settings
+   11. Compose (new project / forum post)
+   12. About view
+   13. Page navigation & swipe between tabs
+   14. Page mount / unmount lifecycle
+   15. Touch behaviour tweaks
+   16. Add-to-home-screen prompt
+   17. Init
+   ========================================================================== */
+//All this organized shit was purely Claude im honestly not tryna do allat
+
+/* ==========================================================================
+   1. DOM REFERENCES & SHARED STATE
+   (all `const`/`let` live up here so nothing is touched before it exists)
+   ========================================================================== */
+
+// Overlays
 const aboutView = document.getElementById("about-view");
 const aboutScroll = document.getElementById("about-scroll");
+const postView = document.getElementById("post-view");
+const pvScroll = document.getElementById("pv-scroll");
+const notifView = document.getElementById("notif-view");
+const notifScroll = document.getElementById("notif-scroll");
+const notifBadge = document.getElementById("notif-badge");
+const composeView = document.getElementById("compose-view");
+const composeScroll = document.getElementById("compose-scroll");
 
-function openAbout() {
-  aboutView.classList.add("open");
-  aboutScroll.scrollTop = 0;
-  if (!history.state?.about) history.pushState({ about: true }, "");
-}
-function closeAbout() {
-  aboutView.classList.remove("open");
-}
-document.getElementById("app-title").addEventListener("click", openAbout);
-document.getElementById("av-back").addEventListener("click", () => {
-  if (history.state?.about) history.back(); else closeAbout();
-});
+// Pages
+const profileRoot = document.getElementById("profile-root");
+const settingsRoot = document.getElementById("settings-root");
+const searchInput = document.getElementById("search-input");
+const forumSearch = document.getElementById("forum-search");
+const track = document.getElementById("track");
+const viewport = document.getElementById("viewport");
+const navIcons = document.querySelectorAll("#bottom-navbar .nav-btn");
 
-// Claudes Plan ngl
-applyTheme(themeNow());
-if (window.lucide) lucide.createIcons();
+// Constants
+const PAGE_SIZE = 30;
+const SWIPE_TRIGGER = 64;
+const SWIPE_MAX = 90;
+const TOTAL_PAGES = 5;
+const TAB_PATHS = ["/", "/profile", "/search", "/forum", "/preferences"];
+const FORUM_PLACEHOLDERS = {
+  all: "Search title, author, or tags…",
+  title: "Search by post title…",
+  author: "Search by author name…",
+  tags: "Search by tags (e.g. game, help)…"
+};
+const STATUS_HINTS = {
+  400: "The server rejected the request as malformed. The comment data may not match what it expects, or it failed a validation rule.",
+  401: "You aren't logged in.",
+  403: "You don't have permission to comment.",
+  404: "The post or the comment route wasn't found.",
+  405: "The server doesn't accept this request method on that route.",
+  413: "The comment is too large.",
+  429: "You're sending comments too fast. Wait a moment and try again.",
+  500: "The server hit an internal error."
+};
+
+// API caches / infinite list bookkeeping
+const apiCache = new Map();
+const apiPageCache = new Map();
+const infiniteLists = new Map();
+const loadTokens = {};
+
+// Auth & notifications
+let authData = null;
+let authMode = "login";
+let notifs = [];
+let serverNotifs = [];
+let deleteChain = Promise.resolve();
+const pendingDeletes = new Set();
+const notifUsers = {};
+let mobileWidgetbotScript = null;
+
+// Search / forum
+let searchTimer = null;
+let browseSort = "score";
+let forumMode = "all";
+let forumTimer = null;
+
+// Post view
+let openPostId = null;
+let openPostData = null;
+let sw = null; // active comment swipe
+
+// Compose
+let composeMode = "project";
+
+// Page navigation
+let currentIndex = 0;
+let startX = 0, startY = 0, deltaX = 0;
+let isDragging = false;
+let axis = null;
+let justSwiped = false;
+let unloadTimer = null;
+let tapStart = null;
+let lastTap = 0;
+const mountedPages = new Set();
+
+
+/* ==========================================================================
+   2. UTILITIES
+   ========================================================================== */
+
 function abs(url) {
   if (!url) return "";
   return /^https?:\/\//.test(url) ? url : (url.startsWith("/") ? url : "/" + url);
 }
 
-const apiCache = new Map();
-const loadTokens = {};
+function safeSrc(url, fallback) {
+  return /^(https?:\/\/|\/)/.test(url || "") && !/["'<>]/.test(url) ? url : fallback;
+}
+
+function esc(str) {
+  return String(str ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function renderText(str) {
+  return window.convertMarkdown(str);
+}
+
+function stripFormat(str) {
+  return String(str ?? "")
+    .replace(/\[([^\]\n]+)\]\((?:https?:\/\/|\/)[^\s)]+\)/g, "$1")
+    .replace(/\*\*([\s\S]+?)\*\*/g, "$1")
+    .replace(/__([\s\S]+?)__/g, "$1")
+    .replace(/~~([\s\S]+?)~~/g, "$1")
+    .replace(/\*([^\s*](?:[\s\S]*?[^\s*])?)\*/g, "$1");
+}
+
+function timeAgo(t) {
+  t = Number(t) || 0;
+  if (!t) return "";
+  const s = (Date.now() - t) / 1000;
+  const units = [["year", 31557600], ["month", 2629800], ["week", 604800], ["day", 86400], ["hour", 3600], ["minute", 60]];
+  for (const [name, secs] of units) {
+    const n = Math.floor(s / secs);
+    if (n >= 1) return n + " " + name + (n > 1 ? "s" : "") + " ago";
+  }
+  return "just now";
+}
+
+function tagLine(tags) {
+  return (Array.isArray(tags) ? tags : []).map(t => "#" + t).join(", ");
+}
+
+function parseTags(str) {
+  return String(str || "").split(",").map(t => t.trim().replace(/^#/, "")).filter(Boolean);
+}
+
+function splitTags(q) {
+  return q.split(/[\s,]+/).map(t => t.replace(/^#/, "")).filter(Boolean);
+}
+
+function focalImg(url, pos, fallback) {
+  pos = pos || {};
+  const clamp = (v, lo, hi, d) => { v = Number(v); return isFinite(v) ? Math.max(lo, Math.min(hi, v)) : d; };
+  const x = clamp(pos.x, 0, 100, 50), y = clamp(pos.y, 0, 100, 50), zoom = clamp(pos.zoom, 100, 400, 100);
+  return `<img alt="" src="${esc(safeSrc(url, fallback))}" style="object-position:${x}% ${y}%;transform:scale(${zoom / 100});transform-origin:${x}% ${y}%">`;
+}
+
+function setMsg(el, text, ok) {
+  el.textContent = text;
+  el.className = "set-msg" + (text ? (ok ? " ok" : " err") : "");
+}
+
+async function jsonRequest(method, path, body) {
+  const res = await fetch(path, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  let data = {};
+  try { data = await res.json(); } catch (err) {}
+  if (res.status >= 400) {
+    throw new Error((data.message || "Something went wrong") + (data.error ? ". " + data.error : ""));
+  }
+  return data;
+}
+
+function extractList(data) {
+  return Array.isArray(data) ? data : (data.projects || data.posts || data.results || data.list || data.data || []);
+}
+
+function themeNow() {
+  try { return localStorage.getItem("color-scheme") === "light" ? "light" : "dark"; } catch (err) { return "dark"; }
+}
+
+function applyTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+}
+
+function setTheme(theme) {
+  try { localStorage.setItem("color-scheme", theme); } catch (err) {}
+  applyTheme(theme);
+  renderSettings();
+}
+
+
+/* ==========================================================================
+   3. API LAYER & INFINITE LISTS
+   ========================================================================== */
 
 function nextToken(id) {
   loadTokens[id] = (loadTokens[id] || 0) + 1;
@@ -35,16 +225,11 @@ async function apiGet(path) {
   if (hit && Date.now() - hit.time < 60000) return hit.list;
   const res = await fetch(path);
   if (!res.ok) throw new Error("HTTP " + res.status);
-  const data = await res.json();
-  const list = Array.isArray(data) ? data : (data.projects || data.posts || data.results || data.list || data.data || []);
+  const list = extractList(await res.json());
   if (apiCache.size > 30) apiCache.delete(apiCache.keys().next().value);
   apiCache.set(path, { time: Date.now(), list });
   return list;
 }
-
-const PAGE_SIZE = 30;
-const apiPageCache = new Map();
-const infiniteLists = new Map();
 
 async function apiGetPage(path, page) {
   const url = path + (path.includes("?") ? "&" : "?") + "page=" + page;
@@ -53,8 +238,7 @@ async function apiGetPage(path, page) {
 
   const res = await fetch(url);
   if (!res.ok) throw new Error("HTTP " + res.status);
-  const data = await res.json();
-  const list = Array.isArray(data) ? data : (data.projects || data.posts || data.results || data.list || data.data || []);
+  const list = extractList(await res.json());
   const result = { list, hasMore: list.length === PAGE_SIZE };
 
   if (apiPageCache.size > 60) apiPageCache.delete(apiPageCache.keys().next().value);
@@ -140,7 +324,7 @@ async function loadNextPage(state) {
   const firstPage = requestedPage === 1;
   state.loading = true;
   state.sentinel.hidden = false;
-  state.sentinel.textContent = firstPage ? "" : "";
+  state.sentinel.textContent = "";
   if (firstPage) {
     state.status.style.display = "";
     state.status.textContent = "Loading…";
@@ -183,6 +367,7 @@ async function loadNextPage(state) {
     } else {
       state.sentinel.textContent = "";
       state.sentinel.hidden = false;
+      // If the sentinel is still near the viewport after rendering, keep loading
       requestAnimationFrame(() => {
         if (infiniteLists.get(state.id) !== state || state.loading || !state.hasMore) return;
         if (!state.sentinel.offsetParent) return;
@@ -203,11 +388,16 @@ async function loadNextPage(state) {
   }
 }
 
+
+/* ==========================================================================
+   4. SHARED UI BUILDERS
+   ========================================================================== */
+
 function makeCard(p) {
   const a = document.createElement("a");
   a.className = "project-card" + (p.featured ? " featured" : "");
   a.href = "/project/" + encodeURIComponent(p.id);
-  
+
   const thumb = document.createElement("div");
   thumb.className = "project-thumb";
   const img = document.createElement("img");
@@ -239,82 +429,7 @@ function makeCard(p) {
   return a;
 }
 
-document.querySelectorAll("#home-tabs button").forEach(b => b.addEventListener("click", () => {
-  document.querySelectorAll("#home-tabs button").forEach(x => x.classList.toggle("active", x === b));
-  document.querySelectorAll(".home-tab-content").forEach(c => c.classList.toggle("active", c.id === "home-" + b.dataset.home));
-  document.getElementById("page-home").scrollTop = 0;
-}));
-
-function loadProjects(path, gridId, statusId, emptyText) {
-  const grid = document.getElementById(gridId);
-  const status = document.getElementById(statusId);
-  const rootId = gridId === "featured-grid" || gridId === "latest-grid" ? "page-home" : "page-search";
-
-  startInfiniteList({
-    id: gridId,
-    path,
-    list: grid,
-    root: document.getElementById(rootId),
-    status,
-    label: "projects",
-    emptyText,
-    renderItem: makeCard
-  });
-}
-
-function refreshProjects() {
-  loadProjects("/api/project/list?featured=true&sort=latest", "featured-grid", "featured-status", "No featured projects yet.");
-  loadProjects("/api/project/list?sort=latest&page=1", "latest-grid", "latest-status", "No projects yet.");
-}
-
-const searchInput = document.getElementById("search-input");
-let searchTimer = null;
-let browseSort = "score";
-
-function runSearch() {
-  const q = searchInput.value.trim();
-  document.getElementById("browse-tabs").hidden = q !== "";
-  if (!q) {
-    loadProjects("/api/project/list?sort=" + browseSort, "search-grid", "search-status", "No projects yet.");
-    return;
-  }
-  loadProjects("/api/project/search?query=" + encodeURIComponent(q), "search-grid", "search-status", "No results for \u201c" + q + "\u201d.");
-}
-document.querySelectorAll("#browse-tabs button").forEach(b => b.addEventListener("click", () => {
-  browseSort = b.dataset.sort;
-  document.querySelectorAll("#browse-tabs button").forEach(x => x.classList.toggle("active", x === b));
-  runSearch();
-}));
-searchInput.addEventListener("input", () => { clearTimeout(searchTimer); searchTimer = setTimeout(runSearch, 400); });
-searchInput.addEventListener("keydown", e => { if (e.key === "Enter") { clearTimeout(searchTimer); searchInput.blur(); runSearch(); } });
-
-function esc(str) {
-  return String(str ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
-}
-function renderText(str) { return window.convertMarkdown(str); }
-function stripFormat(str) {
-  return String(str ?? "")
-    .replace(/\[([^\]\n]+)\]\((?:https?:\/\/|\/)[^\s)]+\)/g, "$1")
-    .replace(/\*\*([\s\S]+?)\*\*/g, "$1")
-    .replace(/__([\s\S]+?)__/g, "$1")
-    .replace(/~~([\s\S]+?)~~/g, "$1")
-    .replace(/\*([^\s*](?:[\s\S]*?[^\s*])?)\*/g, "$1");
-}
-function timeAgo(t) {
-  t = Number(t) || 0;
-  if (!t) return "";
-  const s = (Date.now() - t) / 1000;
-  const units = [["year", 31557600], ["month", 2629800], ["week", 604800], ["day", 86400], ["hour", 3600], ["minute", 60]];
-  for (const [name, secs] of units) {
-    const n = Math.floor(s / secs);
-    if (n >= 1) return n + " " + name + (n > 1 ? "s" : "") + " ago";
-  }
-  return "just now";
-}
-function tagLine(tags) {
-  return (Array.isArray(tags) ? tags : []).map(t => "#" + t).join(", ");
-}
-  function posterRow(obj) {
+function posterRow(obj) {
   const name = obj.poster || obj.username || obj.author || "unknown";
   const fallback = "/images/default_pfp.png";
   const a = document.createElement("a");
@@ -365,19 +480,64 @@ function makeForumCard(post) {
   return d;
 }
 
-const forumSearch = document.getElementById("forum-search");
-const forumPlaceholders = {
-  all: "Search title, author, or tags…",
-  title: "Search by post title…",
-  author: "Search by author name…",
-  tags: "Search by tags (e.g. game, help)…"
-};
-let forumMode = "all";
-let forumTimer = null;
 
-function splitTags(q) {
-  return q.split(/[\s,]+/).map(t => t.replace(/^#/, "")).filter(Boolean);
+/* ==========================================================================
+   5. HOME & SEARCH
+   ========================================================================== */
+
+function loadProjects(path, gridId, statusId, emptyText) {
+  const grid = document.getElementById(gridId);
+  const status = document.getElementById(statusId);
+  const rootId = gridId === "featured-grid" || gridId === "latest-grid" ? "page-home" : "page-search";
+
+  startInfiniteList({
+    id: gridId,
+    path,
+    list: grid,
+    root: document.getElementById(rootId),
+    status,
+    label: "projects",
+    emptyText,
+    renderItem: makeCard
+  });
 }
+
+function refreshProjects() {
+  loadProjects("/api/project/list?featured=true&sort=latest", "featured-grid", "featured-status", "No featured projects yet.");
+  loadProjects("/api/project/list?sort=latest&page=1", "latest-grid", "latest-status", "No projects yet.");
+}
+
+function runSearch() {
+  const q = searchInput.value.trim();
+  document.getElementById("browse-tabs").hidden = q !== "";
+  if (!q) {
+    loadProjects("/api/project/list?sort=" + browseSort, "search-grid", "search-status", "No projects yet.");
+    return;
+  }
+  loadProjects("/api/project/search?query=" + encodeURIComponent(q), "search-grid", "search-status", "No results for \u201c" + q + "\u201d.");
+}
+
+document.querySelectorAll("#home-tabs button").forEach(b => b.addEventListener("click", () => {
+  document.querySelectorAll("#home-tabs button").forEach(x => x.classList.toggle("active", x === b));
+  document.querySelectorAll(".home-tab-content").forEach(c => c.classList.toggle("active", c.id === "home-" + b.dataset.home));
+  document.getElementById("page-home").scrollTop = 0;
+}));
+
+document.querySelectorAll("#browse-tabs button").forEach(b => b.addEventListener("click", () => {
+  browseSort = b.dataset.sort;
+  document.querySelectorAll("#browse-tabs button").forEach(x => x.classList.toggle("active", x === b));
+  runSearch();
+}));
+
+searchInput.addEventListener("input", () => { clearTimeout(searchTimer); searchTimer = setTimeout(runSearch, 400); });
+searchInput.addEventListener("keydown", e => {
+  if (e.key === "Enter") { clearTimeout(searchTimer); searchInput.blur(); runSearch(); }
+});
+
+
+/* ==========================================================================
+   6. FORUM LIST
+   ========================================================================== */
 
 function forumPaths(q) {
   return {
@@ -429,29 +589,36 @@ function loadForum() {
 
 document.querySelectorAll("#forum-modes button").forEach(b => b.addEventListener("click", () => {
   forumMode = b.dataset.mode;
-  forumSearch.placeholder = forumPlaceholders[forumMode];
+  forumSearch.placeholder = FORUM_PLACEHOLDERS[forumMode];
   document.querySelectorAll("#forum-modes button").forEach(x => x.classList.toggle("active", x === b));
   if (forumSearch.value.trim()) loadForum();
 }));
+
 forumSearch.addEventListener("input", () => { clearTimeout(forumTimer); forumTimer = setTimeout(loadForum, 400); });
 forumSearch.addEventListener("keydown", e => {
   if (e.key === "Enter") { clearTimeout(forumTimer); forumSearch.blur(); loadForum(); }
 });
 
-forumSearch.addEventListener("input", () => {
-  clearTimeout(forumTimer);
-  forumTimer = setTimeout(loadForum, 400);
-});
-forumSearch.addEventListener("keydown", e => {
-  if (e.key === "Enter") {
-    clearTimeout(forumTimer);
-    forumSearch.blur();
-    loadForum();
-  }
-});
-const postView = document.getElementById("post-view");
-const pvScroll = document.getElementById("pv-scroll");
-let openPostId = null;
+// Switch between the Chat and Forum tabs
+function openChatTab(evt, tabId) {
+  document.querySelectorAll(".chat-tab-content").forEach(c => c.classList.remove("active"));
+  document.querySelectorAll(".chat-tab-bar .chat-tab-btn").forEach(b => b.classList.remove("active"));
+  document.getElementById(tabId).classList.add("active");
+  evt.currentTarget.classList.add("active");
+  const path = tabId === "chat-forum" ? "/forum" : "/chat";
+  if (location.pathname !== path) history.pushState({ tab: 3 }, "", path);
+}
+
+function syncChatTab(path = location.pathname) {
+  const forum = path === "/forum" || path.startsWith("/forum/discussion/");
+  document.querySelectorAll(".chat-tab-content").forEach(c => c.classList.toggle("active", c.id === (forum ? "chat-forum" : "chat-messages")));
+  document.querySelectorAll(".chat-tab-bar .chat-tab-btn").forEach(b => b.classList.toggle("active", b.getAttribute("onclick")?.includes(forum ? "chat-forum" : "chat-messages")));
+}
+
+
+/* ==========================================================================
+   7. FORUM POST VIEW
+   ========================================================================== */
 
 async function openPost(id) {
   openPostId = id;
@@ -477,7 +644,11 @@ async function openPost(id) {
   }
 }
 
-let openPostData = null;
+function closePost() {
+  openPostId = null;
+  postView.classList.remove("open");
+}
+
 function renderPost(post, extraComments) {
   openPostData = post;
   const comments = Array.isArray(post.comments) ? post.comments : (Array.isArray(extraComments) ? extraComments : []);
@@ -497,16 +668,18 @@ function renderPost(post, extraComments) {
       <div class="pv-msg" id="pv-msg"></div>
     </div>`;
   document.getElementById("pv-poster").appendChild(posterRow(post));
+
   const me = authData && authData.auth ? authData.user : null;
   const admin = me && (me.role === "Admin" || me.role === "Uni Lover");
   if (me && (post.posterId === me.id || admin)) {
-  const del = document.createElement("button");
-  del.type = "button";
-  del.className = "auth-btn alt danger";
-  del.textContent = "Delete post";
-  del.addEventListener("click", () => deletePost(post.id || openPostId, del));
-  document.getElementById("pv-owner").appendChild(del);
+    const del = document.createElement("button");
+    del.type = "button";
+    del.className = "auth-btn alt danger";
+    del.textContent = "Delete post";
+    del.addEventListener("click", () => deletePost(post.id || openPostId, del));
+    document.getElementById("pv-owner").appendChild(del);
   }
+
   const box = document.getElementById("pv-comments");
   if (!comments.length) box.innerHTML = '<div class="status">No comments yet.</div>';
   comments.forEach((c, i) => box.appendChild(makeComment(c, i)));
@@ -537,25 +710,30 @@ function makeComment(c, index) {
   body.className = "pc-body";
   body.innerHTML = renderText(c.content);
   d.append(head, body);
-const u = authData && authData.auth ? authData.user : null;
-const isAdmin = u && (u.role === "Admin" || u.role === "Uni Lover");
-const canDelete = u && (c.posterId === u.id || (openPostData && openPostData.posterId === u.id) || isAdmin);
-if (canDelete) {
-  const actions = document.createElement("div");
-  actions.className = "pc-actions";
-  const del = document.createElement("button");
-  del.type = "button";
-  del.className = "pc-del";
-  del.setAttribute("aria-label", "Delete comment");
-  del.innerHTML = '<i data-lucide="trash-2"></i>';
-  del.addEventListener("click", () => deleteComment(index, del));
-  actions.appendChild(del);
-  d.appendChild(actions);
-}
+
+  const u = authData && authData.auth ? authData.user : null;
+  const isAdmin = u && (u.role === "Admin" || u.role === "Uni Lover");
+  const canDelete = u && (c.posterId === u.id || (openPostData && openPostData.posterId === u.id) || isAdmin);
+  if (canDelete) {
+    const actions = document.createElement("div");
+    actions.className = "pc-actions";
+    const del = document.createElement("button");
+    del.type = "button";
+    del.className = "pc-del";
+    del.setAttribute("aria-label", "Delete comment");
+    del.innerHTML = '<i data-lucide="trash-2"></i>';
+    del.addEventListener("click", () => deleteComment(index, del));
+    actions.appendChild(del);
+    d.appendChild(actions);
+  }
+
   wrap.append(hint, d);
   return wrap;
 }
 
+/* ---- Sending comments ---- */
+
+// The server sometimes saves a comment but still errors, so poll to verify
 async function commentLanded(id, before) {
   for (let i = 0; i < 4; i++) {
     await new Promise(r => setTimeout(r, 1500));
@@ -570,17 +748,6 @@ async function commentLanded(id, before) {
   }
   return false;
 }
-
-  const STATUS_HINTS = {
-  400: "The server rejected the request as malformed. The comment data may not match what it expects, or it failed a validation rule.",
-  401: "You aren't logged in.",
-  403: "You don't have permission to comment.",
-  404: "The post or the comment route wasn't found.",
-  405: "The server doesn't accept this request method on that route.",
-  413: "The comment is too large.",
-  429: "You're sending comments too fast. Wait a moment and try again.",
-  500: "The server hit an internal error."
-};
 
 function showErrorDetails(info) {
   const old = document.getElementById("err-modal");
@@ -664,7 +831,6 @@ async function sendComment() {
       btn.disabled = false;
       return;
     }
-    // The server may have saved it anyway, so verify before reporting failure
     msg.textContent = "Almost there...";
     if (await commentLanded(id, before)) {
       if (openPostId === id) openPost(id);
@@ -680,7 +846,10 @@ async function sendComment() {
     btn.disabled = false;
   }
 }
-  async function deletePost(id, btn) {
+
+/* ---- Deleting ---- */
+
+async function deletePost(id, btn) {
   if (!confirm("Delete this post? This is permanent.")) return;
   btn.disabled = true;
   try {
@@ -709,6 +878,8 @@ async function deleteComment(index, btn) {
   }
 }
 
+/* ---- Swipe left on a comment to reply ---- */
+
 function replyTo(name) {
   const input = document.getElementById("pv-input");
   if (!input) return;
@@ -719,8 +890,19 @@ function replyTo(name) {
   input.setSelectionRange(input.value.length, input.value.length);
 }
 
-const SWIPE_TRIGGER = 64, SWIPE_MAX = 90;
-let sw = null;
+function endSwipe(cancelled) {
+  if (!sw) return;
+  const { el, dx, lock } = sw;
+  sw = null;
+  el.style.transition = "";
+  el.style.transform = "";
+  const hint = el.parentNode.querySelector(".reply-hint");
+  if (hint) hint.style.opacity = 0;
+  if (!cancelled && lock === "x" && dx <= -SWIPE_TRIGGER) {
+    if (navigator.vibrate) navigator.vibrate(10);
+    replyTo(el.dataset.user);
+  }
+}
 
 pvScroll.addEventListener("touchstart", e => {
   const el = e.target.closest(".pv-comment");
@@ -744,44 +926,19 @@ pvScroll.addEventListener("touchmove", e => {
   if (hint) hint.style.opacity = Math.min(1, -sw.dx / SWIPE_TRIGGER);
 }, { passive: true });
 
-function endSwipe(cancelled) {
-  if (!sw) return;
-  const { el, dx, lock } = sw;
-  sw = null;
-  el.style.transition = "";
-  el.style.transform = "";
-  const hint = el.parentNode.querySelector(".reply-hint");
-  if (hint) hint.style.opacity = 0;
-  if (!cancelled && lock === "x" && dx <= -SWIPE_TRIGGER) {
-    if (navigator.vibrate) navigator.vibrate(10);
-    replyTo(el.dataset.user);
-  }
-}
 pvScroll.addEventListener("touchend", () => endSwipe(false));
 pvScroll.addEventListener("touchcancel", () => endSwipe(true));
 
-function closePost() {
-  openPostId = null;
-  postView.classList.remove("open");
-}
 document.getElementById("pv-back").addEventListener("click", () => {
   if (history.state?.post) history.back(); else closePost();
 });
 
-let authData = null;
-let notifs = [];
-let serverNotifs = [];
-let deleteChain = Promise.resolve();
-const pendingDeletes = new Set();
-const notifUsers = {};
-const notifView = document.getElementById("notif-view");
-const notifScroll = document.getElementById("notif-scroll");
-const notifBadge = document.getElementById("notif-badge");
 
-function updateBadge() {
-  notifBadge.hidden = notifs.length === 0;
-  notifBadge.textContent = notifs.length > 9 ? "9+" : String(notifs.length);
-}
+/* ==========================================================================
+   8. AUTH STATE & NOTIFICATIONS
+   ========================================================================== */
+
+/* ---- Auth state ---- */
 
 async function loadAuth() {
   try {
@@ -799,7 +956,6 @@ async function loadAuth() {
   renderMobileWidgetbot();
 }
 
-let mobileWidgetbotScript = null;
 function renderMobileWidgetbot() {
   const container = document.getElementById("mobile-widgetbot-container");
   const status = document.getElementById("mobile-widgetbot-status");
@@ -817,13 +973,11 @@ function renderMobileWidgetbot() {
   widget.setAttribute("avatar", authData.user.avatar || "https://t4.ftcdn.net/jpg/03/59/58/91/360_F_359589186_JDLl8dIWoBNf1iqEkHxhUeeOulx0wOC5.jpg");
   widget.setAttribute("username", authData.user.username || "User");
   container.appendChild(widget);
-  if (!customElements.get("widgetbot")) {
-    if (!mobileWidgetbotScript) {
-      mobileWidgetbotScript = document.createElement("script");
-      mobileWidgetbotScript.src = "https://cdn.jsdelivr.net/npm/@widgetbot/html-embed";
-      mobileWidgetbotScript.async = true;
-      document.body.appendChild(mobileWidgetbotScript);
-    }
+  if (!customElements.get("widgetbot") && !mobileWidgetbotScript) {
+    mobileWidgetbotScript = document.createElement("script");
+    mobileWidgetbotScript.src = "https://cdn.jsdelivr.net/npm/@widgetbot/html-embed";
+    mobileWidgetbotScript.async = true;
+    document.body.appendChild(mobileWidgetbotScript);
   }
 }
 
@@ -839,15 +993,25 @@ async function getNotifUser(id) {
   return notifUsers[id];
 }
 
+/* ---- Notification bookkeeping ---- */
+
+function updateBadge() {
+  notifBadge.hidden = notifs.length === 0;
+  notifBadge.textContent = notifs.length > 9 ? "9+" : String(notifs.length);
+}
+
 function notifKey(n) {
   return [n.createdAt, n.posterId, n.title, n.content].join("|");
 }
 
+// The server indexes notifications in reverse order
 function serverIndex(n) {
   const key = notifKey(n);
   const pos = serverNotifs.findIndex(x => notifKey(x) === key);
   return pos === -1 ? -1 : serverNotifs.length - pos - 1;
 }
+
+/* ---- Optimistic delete: UI updates instantly, server request runs in the background ---- */
 
 function queueDelete(n) {
   const key = notifKey(n);
@@ -907,6 +1071,8 @@ function openNotif(n) {
     if (idx !== -1) location.href = "/notification/" + idx;
   });
 }
+
+/* ---- Notification UI ---- */
 
 function attachSwipe(item, row, n) {
   let startX = 0, startY = 0, dx = 0, id = null, mode = null, moved = false;
@@ -1025,19 +1191,11 @@ document.getElementById("mail-btn").addEventListener("click", openNotifs);
 document.getElementById("nv-back").addEventListener("click", () => {
   if (history.state?.notif) history.back(); else closeNotifs();
 });
-const profileRoot = document.getElementById("profile-root");
-let authMode = "login";
 
-function safeSrc(url, fallback) {
-  return /^(https?:\/\/|\/)/.test(url || "") && !/["'<>]/.test(url) ? url : fallback;
-}
 
-function focalImg(url, pos, fallback) {
-  pos = pos || {};
-  const clamp = (v, lo, hi, d) => { v = Number(v); return isFinite(v) ? Math.max(lo, Math.min(hi, v)) : d; };
-  const x = clamp(pos.x, 0, 100, 50), y = clamp(pos.y, 0, 100, 50), zoom = clamp(pos.zoom, 100, 400, 100);
-  return `<img alt="" src="${esc(safeSrc(url, fallback))}" style="object-position:${x}% ${y}%;transform:scale(${zoom / 100});transform-origin:${x}% ${y}%">`;
-}
+/* ==========================================================================
+   9. PROFILE (login / sign up / account)
+   ========================================================================== */
 
 function renderProfile() {
   if (authData && authData.auth && authData.user) {
@@ -1138,36 +1296,10 @@ function renderAccount(u) {
   document.getElementById("pf-settings").addEventListener("click", () => goToPage(4));
 }
 
-const settingsRoot = document.getElementById("settings-root");
 
-function themeNow() {
-  try { return localStorage.getItem("color-scheme") === "light" ? "light" : "dark"; } catch (err) { return "dark"; }
-}
-
-function applyTheme(theme) {
-  document.documentElement.dataset.theme = theme;
-}
-
-function setTheme(theme) {
-  try { localStorage.setItem("color-scheme", theme); } catch (err) {}
-  applyTheme(theme);
-  renderSettings();
-}
-
-async function jsonRequest(method, path, body) {
-  const res = await fetch(path, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-  let data = {};
-  try { data = await res.json(); } catch (err) {}
-  if (res.status >= 400) {
-    throw new Error((data.message || "Something went wrong") + (data.error ? ". " + data.error : ""));
-  }
-  return data;
-}
-
-function setMsg(el, text, ok) {
-  el.textContent = text;
-  el.className = "set-msg" + (text ? (ok ? " ok" : " err") : "");
-}
+/* ==========================================================================
+   10. SETTINGS
+   ========================================================================== */
 
 function renderSettings() {
   const theme = themeNow();
@@ -1187,10 +1319,10 @@ function renderSettings() {
       </form>
     </div>
     <div class="set-card">
-  <div class="set-title">Anonymous mode</div>
-  <div class="set-row">Posts and comments you make while this is on are shown under an anonymous alias.</div>
-  <label class="check-row"><input type="checkbox" id="set-anon" ${u.anonymous ? "checked" : ""}> Enable anonymous mode</label>
-  <div class="set-msg" id="set-anon-msg"></div>
+      <div class="set-title">Anonymous mode</div>
+      <div class="set-row">Posts and comments you make while this is on are shown under an anonymous alias.</div>
+      <label class="check-row"><input type="checkbox" id="set-anon" ${u.anonymous ? "checked" : ""}> Enable anonymous mode</label>
+      <div class="set-msg" id="set-anon-msg"></div>
     </div>
     <div class="set-card">
       <div class="set-title">Change password</div>
@@ -1236,16 +1368,16 @@ async function saveProfile(e) {
   setMsg(msg, "Saving…", true);
   try {
     await jsonRequest("PUT", "/api/auth/update", {
-  username: f.elements.username.value.trim(),
-  avatar: u.avatar,
-  banner: u.banner,
-  biography: f.elements.biography.value,
-  mature: f.elements.mature.checked,
-  avatarpos: u.avatarpos,
-  bannerpos: u.bannerpos,
-  flair: u.flair,
-  anonymous: u.anonymous
-});
+      username: f.elements.username.value.trim(),
+      avatar: u.avatar,
+      banner: u.banner,
+      biography: f.elements.biography.value,
+      mature: f.elements.mature.checked,
+      avatarpos: u.avatarpos,
+      bannerpos: u.bannerpos,
+      flair: u.flair,
+      anonymous: u.anonymous
+    });
     await loadAuth();
     renderProfile();
     renderSettings();
@@ -1255,6 +1387,7 @@ async function saveProfile(e) {
   }
 }
 
+// Saves a single profile field (the update endpoint wants the full profile)
 async function savePref(key, value) {
   const u = authData && authData.auth ? authData.user : null;
   if (!u) throw new Error("Not signed in!");
@@ -1340,17 +1473,10 @@ async function logout() {
   }
 }
 
-loadAuth().then(() => { renderProfile(); renderSettings(); });
 
-["gesturestart", "gesturechange", "gestureend"].forEach(type => document.addEventListener(type, e => e.preventDefault()));
-
-const composeView = document.getElementById("compose-view");
-const composeScroll = document.getElementById("compose-scroll");
-let composeMode = "project";
-
-function parseTags(str) {
-  return String(str || "").split(",").map(t => t.trim().replace(/^#/, "")).filter(Boolean);
-}
+/* ==========================================================================
+   11. COMPOSE (new project / new forum post)
+   ========================================================================== */
 
 async function openCompose(mode) {
   composeMode = mode;
@@ -1391,7 +1517,7 @@ function renderCompose() {
         <input id="cv-thumb" name="thumbnail" type="file" accept="image/*" hidden>
         <img class="file-thumb" id="cv-preview" alt="" hidden>
       </div>
-` : ""}
+      ` : ""}
       <div class="field-label">${project ? "Description" : "Post"}</div>
       <textarea class="auth-input" name="content" ${project ? "" : "required"}></textarea>
       <div class="field-label">Tags (separated by commas)</div>
@@ -1401,6 +1527,7 @@ function renderCompose() {
       <button class="auth-btn" id="cv-submit" type="submit">Publish</button>
     </form>`;
   document.getElementById("cv-form").addEventListener("submit", submitCompose);
+
   const thumbInput = document.getElementById("cv-thumb");
   if (thumbInput) {
     thumbInput.addEventListener("change", () => {
@@ -1489,44 +1616,60 @@ document.getElementById("cv-back").addEventListener("click", () => {
   if (history.state?.compose) history.back(); else closeCompose();
 });
 
-let tapStart = null;
-let lastTap = 0;
-document.addEventListener("touchstart", e => {
-  const t = e.touches[0];
-  tapStart = e.touches.length === 1 ? { x: t.clientX, y: t.clientY, time: Date.now() } : null;
-}, { passive: true });
-document.addEventListener("touchend", e => {
-  if (!tapStart) return;
-  const t = e.changedTouches[0];
-  const isTap = Date.now() - tapStart.time < 300 && Math.hypot(t.clientX - tapStart.x, t.clientY - tapStart.y) < 10;
-  tapStart = null;
-  if (!isTap) return;
-  const now = Date.now();
-  if (now - lastTap < 400 && !(e.target.closest && e.target.closest("input, textarea, select"))) e.preventDefault();
-  lastTap = now;
-}, { passive: false });
 
-const track = document.getElementById("track");
-const viewport = document.getElementById("viewport");
-const navIcons = document.querySelectorAll("#bottom-navbar .nav-btn");
-const totalPages = 5;
+/* ==========================================================================
+   12. ABOUT VIEW
+   ========================================================================== */
 
-let currentIndex = 0;
-let startX = 0, startY = 0, deltaX = 0;
-let isDragging = false;
-let axis = null;
-let justSwiped = false;
+function openAbout() {
+  aboutView.classList.add("open");
+  aboutScroll.scrollTop = 0;
+  if (!history.state?.about) history.pushState({ about: true }, "");
+}
 
-viewport.addEventListener("touchstart", dragStart, { passive: true });
-viewport.addEventListener("touchmove", dragMove, { passive: true });
-viewport.addEventListener("touchend", dragEnd);
-viewport.addEventListener("touchcancel", dragEnd);
-viewport.addEventListener("mousedown", dragStart);
-window.addEventListener("mousemove", dragMove);
-window.addEventListener("mouseup", dragEnd);
-viewport.addEventListener("click", e => { if (justSwiped) { e.preventDefault(); e.stopPropagation(); } }, true);
+function closeAbout() {
+  aboutView.classList.remove("open");
+}
 
-function point(e) { return e.touches ? (e.touches[0] || e.changedTouches[0]) : e; }
+document.getElementById("app-title").addEventListener("click", openAbout);
+document.getElementById("av-back").addEventListener("click", () => {
+  if (history.state?.about) history.back(); else closeAbout();
+});
+
+
+/* ==========================================================================
+   13. PAGE NAVIGATION & SWIPE BETWEEN TABS
+   ========================================================================== */
+
+function pageForPath(path = location.pathname) {
+  if (path === "/forum" || path === "/chat" || path.startsWith("/forum/discussion/")) return 3;
+  const page = TAB_PATHS.indexOf(path);
+  return page === -1 ? 0 : page;
+}
+
+function updateSlidePosition() {
+  track.style.transform = `translateX(${-currentIndex * viewport.clientWidth}px)`;
+  navIcons.forEach((icon, idx) => icon.classList.toggle("active", idx === currentIndex));
+  mountPage(currentIndex);
+  clearTimeout(unloadTimer);
+  unloadTimer = setTimeout(unloadInactive, 450);
+}
+
+function goToPage(index) {
+  if (!Number.isInteger(index) || index < 0 || index >= TOTAL_PAGES) return;
+  currentIndex = index;
+  track.classList.add("animate");
+  updateSlidePosition();
+  const path = TAB_PATHS[index];
+  if (location.pathname !== path) history.pushState({ tab: index }, "", path);
+  if (index === 3) syncChatTab(path);
+}
+
+/* ---- Horizontal swipe between pages ---- */
+
+function point(e) {
+  return e.touches ? (e.touches[0] || e.changedTouches[0]) : e;
+}
 
 function dragStart(e) {
   if (e.target.closest && e.target.closest("input, textarea, button")) return;
@@ -1551,22 +1694,9 @@ function dragMove(e) {
   }
   if (axis !== "x") return;
   deltaX = dx;
-  if ((currentIndex === 0 && dx > 0) || (currentIndex === totalPages - 1 && dx < 0)) deltaX = dx / 3;
+  // Rubber-band at the edges
+  if ((currentIndex === 0 && dx > 0) || (currentIndex === TOTAL_PAGES - 1 && dx < 0)) deltaX = dx / 3;
   track.style.transform = `translateX(${-currentIndex * viewport.clientWidth + deltaX}px)`;
-}
-
-const tabPaths = ["/", "/profile", "/search", "/forum", "/preferences"];
-
-function pageForPath(path = location.pathname) {
-  if (path === "/forum" || path === "/chat" || path.startsWith("/forum/discussion/")) return 3;
-  const page = tabPaths.indexOf(path);
-  return page === -1 ? 0 : page;
-}
-
-function syncChatTab(path = location.pathname) {
-  const forum = path === "/forum" || path.startsWith("/forum/discussion/");
-  document.querySelectorAll(".chat-tab-content").forEach(c => c.classList.toggle("active", c.id === (forum ? "chat-forum" : "chat-messages")));
-  document.querySelectorAll(".chat-tab-bar .chat-tab-btn").forEach(b => b.classList.toggle("active", b.getAttribute("onclick")?.includes(forum ? "chat-forum" : "chat-messages")));
 }
 
 function dragEnd() {
@@ -1575,7 +1705,7 @@ function dragEnd() {
   if (axis === "x") {
     track.classList.add("animate");
     const threshold = viewport.clientWidth * 0.2;
-    if (deltaX < -threshold && currentIndex < totalPages - 1) currentIndex++;
+    if (deltaX < -threshold && currentIndex < TOTAL_PAGES - 1) currentIndex++;
     else if (deltaX > threshold && currentIndex > 0) currentIndex--;
     justSwiped = true;
     setTimeout(() => { justSwiped = false; }, 50);
@@ -1584,25 +1714,18 @@ function dragEnd() {
   axis = null; deltaX = 0;
 }
 
-function goToPage(index) {
-  if (!Number.isInteger(index) || index < 0 || index >= totalPages) return;
-  currentIndex = index;
-  track.classList.add("animate");
-  updateSlidePosition();
-  const path = tabPaths[index];
-  if (location.pathname !== path) history.pushState({ tab: index }, "", path);
-  if (index === 3) syncChatTab(path);
-}
+viewport.addEventListener("touchstart", dragStart, { passive: true });
+viewport.addEventListener("touchmove", dragMove, { passive: true });
+viewport.addEventListener("touchend", dragEnd);
+viewport.addEventListener("touchcancel", dragEnd);
+viewport.addEventListener("mousedown", dragStart);
+window.addEventListener("mousemove", dragMove);
+window.addEventListener("mouseup", dragEnd);
+viewport.addEventListener("click", e => { if (justSwiped) { e.preventDefault(); e.stopPropagation(); } }, true);
 
-function updateSlidePosition() {
-  track.style.transform = `translateX(${-currentIndex * viewport.clientWidth}px)`;
-  navIcons.forEach((icon, idx) => icon.classList.toggle("active", idx === currentIndex));
-  mountPage(currentIndex);
-  clearTimeout(unloadTimer);
-  unloadTimer = setTimeout(unloadInactive, 450);
-}
 window.addEventListener("resize", updateSlidePosition);
 
+// Browser back/forward: close overlays, then sync to the URL
 window.addEventListener("popstate", () => {
   closePost();
   closeNotifs();
@@ -1615,14 +1738,11 @@ window.addEventListener("popstate", () => {
   if (match) openPost(decodeURIComponent(match[1]));
 });
 
-function openChatTab(evt, tabId) {
-  document.querySelectorAll(".chat-tab-content").forEach(c => c.classList.remove("active"));
-  document.querySelectorAll(".chat-tab-bar .chat-tab-btn").forEach(b => b.classList.remove("active"));
-  document.getElementById(tabId).classList.add("active");
-  evt.currentTarget.classList.add("active");
-  const path = tabId === "chat-forum" ? "/forum" : "/chat";
-  if (location.pathname !== path) history.pushState({ tab: 3 }, "", path);
-}
+
+/* ==========================================================================
+   14. PAGE MOUNT / UNMOUNT LIFECYCLE
+   (only the current page and its neighbours keep their lists loaded)
+   ========================================================================== */
 
 function resetStatus(statusId) {
   const status = document.getElementById(statusId);
@@ -1651,6 +1771,7 @@ function unloadForum() {
   resetStatus("forum-status");
 }
 
+// Index matches TAB_PATHS: home, profile, search, forum, settings
 const pageHooks = [
   { mount: refreshProjects, unmount: unloadHome },
   null,
@@ -1658,8 +1779,6 @@ const pageHooks = [
   { mount: loadForum, unmount: unloadForum },
   null
 ];
-const mountedPages = new Set();
-let unloadTimer = null;
 
 function mountPage(i) {
   const hooks = pageHooks[i];
@@ -1686,24 +1805,44 @@ function reloadPage(i) {
   hooks.mount();
 }
 
-(function restoreTab() {
-  currentIndex = pageForPath();
-  track.classList.remove("animate");   // jump instantly, no slide on load
-  updateSlidePosition();
-  syncChatTab();
-  const match = location.pathname.match(/^\/forum\/discussion\/([^/]+)$/);
-  if (match) openPost(decodeURIComponent(match[1]));
-  requestAnimationFrame(() => requestAnimationFrame(() => track.classList.add("animate")));
-})();
 
-(function homeScreenPrompt() {
+/* ==========================================================================
+   15. TOUCH BEHAVIOUR TWEAKS
+   ========================================================================== */
+
+// Block pinch-zoom gestures (iOS)
+["gesturestart", "gesturechange", "gestureend"].forEach(type => document.addEventListener(type, e => e.preventDefault()));
+
+// Block double-tap zoom (except inside form fields)
+document.addEventListener("touchstart", e => {
+  const t = e.touches[0];
+  tapStart = e.touches.length === 1 ? { x: t.clientX, y: t.clientY, time: Date.now() } : null;
+}, { passive: true });
+
+document.addEventListener("touchend", e => {
+  if (!tapStart) return;
+  const t = e.changedTouches[0];
+  const isTap = Date.now() - tapStart.time < 300 && Math.hypot(t.clientX - tapStart.x, t.clientY - tapStart.y) < 10;
+  tapStart = null;
+  if (!isTap) return;
+  const now = Date.now();
+  if (now - lastTap < 400 && !(e.target.closest && e.target.closest("input, textarea, select"))) e.preventDefault();
+  lastTap = now;
+}, { passive: false });
+
+
+/* ==========================================================================
+   16. ADD-TO-HOME-SCREEN PROMPT
+   ========================================================================== */
+
+function homeScreenPrompt() {
   const box = document.getElementById("a2hs");
   const text = document.getElementById("a2hs-text");
   const standalone = window.navigator.standalone === true ||
     (window.matchMedia && matchMedia("(display-mode: standalone)").matches);
   let hidden = false;
   try { hidden = localStorage.getItem("wk-a2hs-hide") === "1"; } catch (err) {}
-  if (standalone || hidden) return;   // already installed or opted out
+  if (standalone || hidden) return; // already installed or opted out
 
   const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
   text.textContent = ios
@@ -1717,4 +1856,26 @@ function reloadPage(i) {
     try { localStorage.setItem("wk-a2hs-hide", "1"); } catch (err) {}
     box.hidden = true;
   });
-})();
+}
+
+
+/* ==========================================================================
+   17. INIT
+   ========================================================================== */
+
+function restoreTab() {
+  currentIndex = pageForPath();
+  track.classList.remove("animate"); // jump instantly, no slide on load
+  updateSlidePosition();
+  syncChatTab();
+  const match = location.pathname.match(/^\/forum\/discussion\/([^/]+)$/);
+  if (match) openPost(decodeURIComponent(match[1]));
+  requestAnimationFrame(() => requestAnimationFrame(() => track.classList.add("animate")));
+}
+
+applyTheme(themeNow());
+if (window.lucide) lucide.createIcons();
+
+loadAuth().then(() => { renderProfile(); renderSettings(); });
+restoreTab();
+homeScreenPrompt();
