@@ -73,11 +73,24 @@
   container.appendChild(cancel);
   document.body.appendChild(container);
 
-  link.addEventListener('change', setPreviewLink);
-  file.addEventListener('change', setPreview);
-  preview.addEventListener('error', function(){ cancelImagePreview(preview); });
-  submit.addEventListener('click', uploadMedia);
-  cancel.addEventListener('click', function(){ fileUploaded(null); });
+  if (!document.__mediaUploadDelegationInstalled) {
+    document.__mediaUploadDelegationInstalled = true;
+
+    document.addEventListener('change', function(event) {
+      if (event.target?.id === 'link-insert') setPreviewLink();
+      else if (event.target?.id === 'file-upload') setPreview();
+    });
+
+    document.addEventListener('click', function(event) {
+      if (event.target?.id === 'file-upload-submit') uploadMedia();
+      else if (event.target?.id === 'file-upload-cancel') fileUploaded(null);
+    });
+
+    // Image error events do not bubble, so listen during capture.
+    document.addEventListener('error', function(event) {
+      if (event.target?.id === 'upload-preview') cancelImagePreview(event.target);
+    }, true);
+  }
 })();
 
 function getFileUpload(url) {
