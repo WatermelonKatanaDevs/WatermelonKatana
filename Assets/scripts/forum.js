@@ -45,7 +45,7 @@ async function createPost(post,data,txt,name,reload) {
         <path stroke-linejoin="round" stroke-linecap="round" stroke-width="2.5" stroke="#ffffff" d="M7 9L11.2929 4.70711C11.6262 4.37377 11.7929 4.20711 12 4.20711C12.2071 4.20711 12.3738 4.37377 12.7071 4.70711L17 9"></path>
       </svg>
     </button>-->
-  </div>`);
+  </div>`;
   markdownTextbox("#reply-textbox",true);
   if (isadmin(tok.user.role)) {
     display.innerHTML += `
