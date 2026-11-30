@@ -308,6 +308,10 @@ textarea.auth-input { min-height: 140px; resize: vertical; font-family: inherit;
 .auth-btn.alt { background: #2a2a2a; color: #fff; border: 1px solid rgba(255, 255, 255, 0.08); }
 .auth-btn.danger { color: #ff6b6b; }
 .auth-btn:disabled { opacity: .5; }
+.dcbtn {
+  display: block; width: 100%; padding: 12px; border-radius: 14px; border: 0; background: #5865F2; color: #111;
+  font-family: inherit; font-size: 1rem; font-weight: bold; text-align: center; cursor: pointer; -webkit-tap-highlight-color: transparent;
+}
 
 /* Link-style buttons: keep text readable on :hover/:active */
 a.auth-btn, a.auth-btn:hover, a.auth-btn:active { color: #111; }
