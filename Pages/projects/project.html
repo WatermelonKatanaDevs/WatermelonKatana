@@ -126,12 +126,16 @@
             const height = Number(settings.height);
             if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) return false;
             if (settings.mode === "fixed") {
+              game.style.width = Math.round(width) + "px";
+              game.style.height = Math.round(height) + "px";
               return true;
             }
             const fontSize = parseFloat(getComputedStyle(document.body).fontSize) || 16;
             const availableWidth = Math.max(1, window.innerWidth - 30 - 2.5 * fontSize);
             const availableHeight = Math.max(1, window.innerHeight - 15 - 2.5 * fontSize);
             const scale = Math.min(availableWidth / width, availableHeight / height);
+            game.style.width = Math.max(1, Math.floor(width * scale)) + "px";
+            game.style.height = Math.max(1, Math.floor(height * scale)) + "px";
             return true;
           }
           function watchOptimalViewSize() {
