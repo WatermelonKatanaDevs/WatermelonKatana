@@ -1,7 +1,5 @@
 //Mobile media uploader
 //MobileUpload.attach("buttonID", {OPTIONS HERE});
-
-
 (function (global) {
   "use strict";
   if (global.MobileUpload) return;
