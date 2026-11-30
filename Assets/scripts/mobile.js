@@ -665,9 +665,20 @@ function renderPost(post, extraComments) {
     <div class="pv-form">
       <textarea id="pv-input" placeholder="Write a comment…"></textarea>
       <button id="pv-send">Post comment</button>
+      <button id="pv-upload">Upload media</button>
       <div class="pv-msg" id="pv-msg"></div>
     </div>`;
   document.getElementById("pv-poster").appendChild(posterRow(post));
+  // Upload Media
+  MobileUpload.attach('pv-upload', {
+  onUpload: function(url) {
+    const commentBox = document.getElementById('pv-input');
+    const markdownImage = `![height=100](${url})`;
+    
+    // Adds a new line if the user already typed something
+    commentBox.value += (commentBox.value ? '\n' : '') + markdownImage;
+  }
+});
 
   const me = authData && authData.auth ? authData.user : null;
   const admin = me && (me.role === "Admin" || me.role === "Uni Lover");
