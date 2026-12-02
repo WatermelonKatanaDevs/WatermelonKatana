@@ -1155,7 +1155,7 @@ const ANNOUNCEMENTS = [
       <ul>
       <li>Whats better: You can now not only edit existing repositories, but you can also host your own github code directly on the site as a project!</li>
       <li>How to try it: Log in to your WatermelonKatana account and click the editor button (keep in mind that this feature is only avaliable to PC users)</li>
-      <ul>
+      </ul>
 
       <h4>2. New Landing Page</h4>
       <p>It has come to our attention that sometimes our main website link will go down, because of this we have created a new landing page that is more reliable and easier to access all of our website links. Dont worry about our landing page going down as it is a static site hosted on GitHub</p>
@@ -1178,6 +1178,7 @@ const ANNOUNCEMENTS = [
       <li>Fixed the glitched media uploader</li>
       <li>Fix mobile controls on code.org projects</li>
       </ul>
+      <br>
       <p>If you encounter any other bugs please report them in the Discord/Chat Tab or in the WatermelonKatana Forum.</p>
       <p>To view the full commit log for WatermelonKatana click <a href="https://github.com/WatermelonKatanaDevs/WatermelonKatana/commits/main/">here</a></p>
       <p>Cheers, The WatermelonKatana Team</p>
@@ -1194,15 +1195,16 @@ function openAnnouncement(a) {
   overlay.className = "err-overlay";
 
   const box = document.createElement("div");
-  box.className = "err-box";
+box.className = "err-box";
+box.style.cssText = "width:min(92vw,520px);max-height:85vh;overflow-y:auto;overflow-x:hidden;box-sizing:border-box;-webkit-overflow-scrolling:touch;overscroll-behavior:contain";
 
-  const h = document.createElement("h3");
-  h.textContent = a.title || "Announcement";
+const h = document.createElement("h3");
+h.textContent = a.title || "Announcement";
 
-  // HTML goes here on purpose, so only put trusted content in ANNOUNCEMENTS
-  const body = document.createElement("div");
-  body.className = "ann-body";
-  body.innerHTML = a.html || "";
+const body = document.createElement("div");
+body.className = "ann-body";
+body.style.cssText = "overflow-wrap:anywhere;word-break:break-word;text-align:left";
+body.innerHTML = a.html || "";
 
   const actions = document.createElement("div");
   actions.className = "err-actions";

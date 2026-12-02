@@ -795,3 +795,7 @@ html[data-theme="light"] .a2hs-actions button.alt { background: #e6e6e6; color: 
 #notif-scroll > * {
   flex-shrink: 0;
 }
+.ann-body img { max-width: 100%; height: auto; }
+.ann-body ul { padding-left: 20px; margin: 6px 0 12px; }
+.ann-body h4 { margin: 14px 0 6px; }
+.ann-body a { overflow-wrap: anywhere; }
