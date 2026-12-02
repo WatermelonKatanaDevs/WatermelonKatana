@@ -1147,41 +1147,57 @@ const ANNOUNCEMENTS = [
     title: "WatermelonKatana Monthly Newsletter [Dec, 1, 2026]",
     time: new Date("2026-12-01T12:00:00").getTime(),
     html: `
-      <p>Hello users of WatermelonKatana,</p>
-      <p>We have been working hard behind the scenes to make your experience on WatermelonKatana better than ever! Today we are excited to summarize all of the new features we have rolled out over the past month.</p>
-      <br>
-      <h4>1. Official WatermelonKatana Editor</h4>
-      <p>We are excited to announce our very own web editor avaliable for all users who have a WatermelonKatana account!</p>
-      <ul>
-      <li>Whats better: You can now not only edit existing repositories, but you can also host your own github code directly on the site as a project!</li>
-      <li>How to try it: Log in to your WatermelonKatana account and click the editor button (keep in mind that this feature is only avaliable to PC users)</li>
-      </ul>
+  <header>
+    <p>Hello users of WatermelonKatana,</p>
+    <p>We have been working hard behind the scenes to make your experience on WatermelonKatana better than ever! Today, we are excited to summarize all of the new features we have rolled out over the past month.</p>
+  </header>
 
-      <h4>2. New Landing Page</h4>
-      <p>It has come to our attention that sometimes our main website link will go down, because of this we have created a new landing page that is more reliable and easier to access all of our website links. Dont worry about our landing page going down as it is a static site hosted on GitHub</p>
-      <ul>
-      <li>Whats better: We have a new landing page for users to go to which will automatically redirect the user to an avaliable online link.</li>
-      <li>How to try it: View our new landing page here: <a href="https://watermelonkatanadevs.github.io/WatermelonKatana/Pages/index.html" target="_blank">here</a></li>
-      <ul>
+  <hr>
 
-      <h4>3. Updated and Improved Mobile Experience</h4>
-      <p>Our website now supports mobile devices, and on code.org projects, a gaming overlay appears on screen for mobile users to play games directly from their phone!</p>
-      <ul>
-      <li>Whats better: Mobile devices, you are now able to easily navigate the site and (for some projects) you cn even play their games directly from your phone!</li>
-      <li>How to try it: Welp, if youre seeing this newsletter, youve already discovered it...</li>
-      <ul>
+  <section>
+    <h4>1. Official WatermelonKatana Editor</h4>
+    <p>We are excited to announce our very own web editor, available for all users who have a WatermelonKatana account!</p>
+    <ul>
+      <li><strong>What's better:</strong> You can now not only edit existing repositories, but you can also host your own GitHub code directly on the site as a project!</li>
+      <li><strong>How to try it:</strong> Log in to your WatermelonKatana account and click the editor button <em>(keep in mind that this feature is only available to PC users)</em>.</li>
+    </ul>
+  </section>
 
-      <p>We have also improved our site in other ways, our developer team is working hard to fix many prominent bugs that users encounter. If you would like to report a bug, please do so in the forum, or in the chat</p>
-      <h4>Bug Fixes and Improvements</h4>
-      <ul>
-      <li>Fixed the issue with not being able to comment on mobile forum posts</li>
-      <li>Fixed the glitched media uploader</li>
-      <li>Fix mobile controls on code.org projects</li>
-      </ul>
-      <br>
-      <p>If you encounter any other bugs please report them in the Discord/Chat Tab or in the WatermelonKatana Forum.</p>
-      <p>To view the full commit log for WatermelonKatana click <a href="https://github.com/WatermelonKatanaDevs/WatermelonKatana/commits/main/">here</a></p>
-      <p>Cheers, The WatermelonKatana Team</p>
+  <section>
+    <h4>2. New Landing Page</h4>
+    <p>It has come to our attention that our main website link can sometimes go down. Because of this, we have created a new landing page that is more reliable and makes it easier to access all of our website links. Don't worry about the landing page going down, as it is a static site hosted on GitHub.</p>
+    <ul>
+      <li><strong>What's better:</strong> The new landing page will automatically redirect you to an available online link.</li>
+      <li><strong>How to try it:</strong> <a href="https://watermelonkatanadevs.github.io/WatermelonKatana/Pages/index.html" target="_blank" rel="noopener noreferrer">View our new landing page here</a>.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h4>3. Updated and Improved Mobile Experience</h4>
+    <p>Our website now supports mobile devices! Additionally, on Code.org projects, a gaming overlay appears on-screen for mobile users to play games directly from their phones.</p>
+    <ul>
+      <li><strong>What's better:</strong> On mobile devices, you are now able to easily navigate the site, and (for some projects) you can even play games directly from your phone!</li>
+      <li><strong>How to try it:</strong> Welp, if you're seeing this newsletter, you've already discovered it...</li>
+    </ul>
+  </section>
+
+  <hr>
+
+  <section>
+    <h4>Bug Fixes and Improvements</h4>
+    <p>We have also improved our site in other ways—our developer team is working hard to fix prominent bugs that users encounter.</p>
+    <ul>
+      <li>Fixed the issue preventing users from commenting on mobile forum posts.</li>
+      <li>Fixed the glitched media uploader.</li>
+      <li>Fixed mobile controls on Code.org projects.</li>
+    </ul>
+  </section>
+
+  <footer>
+    <p>If you encounter any other bugs, please report them in the <strong>Discord/Chat Tab</strong> or in the <strong>WatermelonKatana Forum</strong>.</p>
+    <p>To view the full commit log for WatermelonKatana, <a href="https://github.com/WatermelonKatanaDevs/WatermelonKatana/commits/main/" target="_blank" rel="noopener noreferrer">click here</a>.</p>
+    <p>Cheers,<br><strong>The WatermelonKatana Team</strong></p>
+  </footer>
     `
   }
 ];
