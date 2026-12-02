@@ -1144,10 +1144,10 @@
 // Edit this list to add announcements. `html` is rendered as real HTML.
 const ANNOUNCEMENTS = [
   {
-    title: "Happy Holidays!",
+    title: "Happy Holidays From WatermelonKatana!",
     time: Date.now(),
     html: `
-      <p>Test Notification</p>
+      <p>Happy holidays from the WatermelonKatana team! We hope everyone has a wonderful christmas and a happy new year!</p>
     `
   }
 ];
