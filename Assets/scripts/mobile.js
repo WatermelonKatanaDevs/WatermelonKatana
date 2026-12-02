@@ -1193,23 +1193,17 @@ function makeAnnouncement(a) {
   const d = document.createElement("div");
   d.className = "notif-item";
 
-  const av = document.createElement("img");
-  av.className = "notif-avatar";
-  av.alt = "WK logo";
-  av.src = "https://watermelonkatana2.onrender.com/Assets/images/icon.png";
-  av.onerror = () => { av.onerror = null; av.src = "https://watermelonkatana2.onrender.com/Assets/images/default_pfp.png"; };
-
   const text = document.createElement("div");
   text.className = "notif-text";
   const msg = document.createElement("div");
   msg.className = "notif-msg";
-  msg.textContent = "📢 " + (a.title || "Announcement");
+  msg.textContent = (a.title || "Announcement");
   const time = document.createElement("div");
   time.className = "notif-time";
   time.textContent = a.time ? timeAgo(a.time) : "Announcement";
   text.append(msg, time);
 
-  d.append(av, text);
+  d.append(text);
   row.appendChild(d);
 
   d.addEventListener("click", () => openAnnouncement(a));
