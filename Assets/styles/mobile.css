@@ -791,3 +791,7 @@ html[data-theme="light"] .err-actions button.alt { background: #e6e6e6; color: #
 html[data-theme="light"] .err-link { color: #0a7cff; }
 html[data-theme="light"] .a2hs { background: #fff; color: #111; border-color: rgba(0, 0, 0, 0.1); }
 html[data-theme="light"] .a2hs-actions button.alt { background: #e6e6e6; color: #111; }
+
+#notif-scroll > * {
+  flex-shrink: 0;
+}

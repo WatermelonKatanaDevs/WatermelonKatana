@@ -1254,11 +1254,15 @@ function makeAnnouncement(a) {
 
 function makeNotifTabs() {
   const bar = document.createElement("div");
-  bar.className = "auth-tabs";
+  bar.className = "auth-tabs notif-tabs";
+  // Stop the flex column in #notif-scroll from squashing the bar into a line
+  bar.style.cssText = "flex:0 0 auto;min-height:44px;height:auto;display:flex;gap:8px;margin:0 0 12px;border:0;overflow:visible";
+
   [["notifications", "Notifications"], ["newsletter", "Newsletter"]].forEach(([id, label]) => {
     const b = document.createElement("button");
     b.type = "button";
     b.className = "chat-tab-btn" + (notifTab === id ? " active" : "");
+    b.style.cssText = "flex:1 1 0;min-height:40px;padding:8px 12px;line-height:1.2;white-space:nowrap";
     b.textContent = label;
     b.addEventListener("click", () => {
       if (notifTab === id) return;
