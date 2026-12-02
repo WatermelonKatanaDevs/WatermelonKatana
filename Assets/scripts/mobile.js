@@ -1010,9 +1010,14 @@
   /* ---- Notification bookkeeping ---- */
 
   function updateBadge() {
-    notifBadge.hidden = notifs.length === 0;
-    notifBadge.textContent = notifs.length > 9 ? "9+" : String(notifs.length);
-  }
+  const n = notifs.length;
+  const s = unreadNewsCount();
+  const total = n + s;
+  notifBadge.hidden = total === 0;
+  notifBadge.textContent = total > 9 ? "9+" : String(total);
+  notifBadge.classList.toggle("badge-news", s > 0 && n === 0);  // green
+  notifBadge.classList.toggle("badge-both", s > 0 && n > 0);    // half green, half red
+}
 
   function notifKey(n) {
     return [n.createdAt, n.posterId, n.title, n.content].join("|");
@@ -1141,7 +1146,35 @@
 
   /* ---- Announcements ---- */
 
-// Edit this list to add announcements. `html` is rendered as real HTML.
+/* ---- Newsletter read tracking ---- */
+
+const NEWS_READ_KEY = "wk-read-newsletters";
+
+// Unique key per newsletter. Add an `id` to an announcement if you ever reuse a title.
+function newsKey(a) {
+  return a.id || (a.title + "|" + a.time);
+}
+
+function readNewsSet() {
+  try { return new Set(JSON.parse(localStorage.getItem(NEWS_READ_KEY) || "[]")); }
+  catch (err) { return new Set(); }
+}
+
+function isNewsRead(a) {
+  return readNewsSet().has(newsKey(a));
+}
+
+function markNewsRead(a) {
+  const set = readNewsSet();
+  set.add(newsKey(a));
+  try { localStorage.setItem(NEWS_READ_KEY, JSON.stringify([...set])); } catch (err) {}
+}
+
+function unreadNewsCount() {
+  const read = readNewsSet();
+  return ANNOUNCEMENTS.filter(a => !read.has(newsKey(a))).length;
+}
+
 const ANNOUNCEMENTS = [
   {
     title: "WatermelonKatana Monthly Newsletter [Dec, 1, 2026]",
@@ -1257,9 +1290,14 @@ function makeAnnouncement(a) {
   d.append(text);
   row.appendChild(d);
 
-  d.addEventListener("click", () => openAnnouncement(a));
-  return row;
-}
+  if (!isNewsRead(a)) row.classList.add("unread");
+
+d.addEventListener("click", () => {
+  markNewsRead(a);
+  row.classList.remove("unread");
+  updateBadge();
+  openAnnouncement(a);
+});
 
   
 

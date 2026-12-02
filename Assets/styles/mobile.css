@@ -799,3 +799,28 @@ html[data-theme="light"] .a2hs-actions button.alt { background: #e6e6e6; color: 
 .ann-body ul { padding-left: 20px; margin: 6px 0 12px; }
 .ann-body h4 { margin: 14px 0 6px; }
 .ann-body a { overflow-wrap: anywhere; }
+
+/* Green: only unread newsletters */
+#notif-badge.badge-news {
+  background: #00e676 !important;
+  color: #111 !important;
+}
+
+/* Half green, half red: unread newsletters AND unread notifications */
+#notif-badge.badge-both {
+  background: linear-gradient(90deg, #00e676 50%, #e53935 50%) !important;
+  color: #fff !important;
+  text-shadow: 0 0 3px rgba(0, 0, 0, .7);
+}
+
+/* Optional: mark unread newsletters in the list */
+.notif-row.unread .notif-msg { font-weight: 700; }
+.notif-row.unread .notif-msg::before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: #00e676;
+}
