@@ -1196,8 +1196,8 @@ function makeAnnouncement(a) {
   const av = document.createElement("img");
   av.className = "notif-avatar";
   av.alt = "WK logo";
-  av.src = "/Assets/images/icon.png";
-  av.onerror = () => { av.onerror = null; av.src = "/images/default_pfp.png"; };
+  av.src = "https://watermelonkatana2.onrender.com/Assets/images/icon.png";
+  av.onerror = () => { av.onerror = null; av.src = "https://watermelonkatana2.onrender.com/Assets/images/default_pfp.png"; };
 
   const text = document.createElement("div");
   text.className = "notif-text";
