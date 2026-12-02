@@ -1288,7 +1288,7 @@ function makeAnnouncement(a) {
   text.append(msg, time);
 
   d.append(text);
-  row.appendChild(d);
+  row.appendChild(d); 
 
   if (!isNewsRead(a)) row.classList.add("unread");
 
@@ -2096,3 +2096,4 @@ async function renderNotifs() {
   loadAuth().then(() => { renderProfile(); renderSettings(); });
   restoreTab();
   homeScreenPrompt();
+}
