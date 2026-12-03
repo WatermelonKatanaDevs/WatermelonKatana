@@ -1281,23 +1281,26 @@ function makeAnnouncement(a) {
   text.className = "notif-text";
   const msg = document.createElement("div");
   msg.className = "notif-msg";
-  msg.textContent = (a.title || "Announcement");
+  msg.textContent = a.title || "Announcement";
   const time = document.createElement("div");
   time.className = "notif-time";
   time.textContent = a.time ? timeAgo(a.time) : "Announcement";
   text.append(msg, time);
 
   d.append(text);
-  row.appendChild(d); 
+  row.appendChild(d);
 
   if (!isNewsRead(a)) row.classList.add("unread");
 
-d.addEventListener("click", () => {
-  markNewsRead(a);
-  row.classList.remove("unread");
-  updateBadge();
-  openAnnouncement(a);
-});
+  d.addEventListener("click", () => {
+    markNewsRead(a);
+    row.classList.remove("unread");
+    updateBadge();
+    openAnnouncement(a);
+  });
+
+  return row;
+}
 
   
 
@@ -2096,4 +2099,3 @@ async function renderNotifs() {
   loadAuth().then(() => { renderProfile(); renderSettings(); });
   restoreTab();
   homeScreenPrompt();
-}
