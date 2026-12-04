@@ -1,5 +1,7 @@
 //Mobile media uploader
-//MobileUpload.attach("buttonID", {OPTIONS HERE});
+//MobileUpload.attach("buttonID", {OPTIONS HERE});        -> opens file picker / camera
+//MobileUpload.attachUrl("buttonID", {OPTIONS HERE});     -> opens "upload from link" prompt
+//MobileUpload.fromUrl("https://...", triggerElement, {OPTIONS HERE}); -> programmatic, no prompt
 (function (global) {
   "use strict";
   if (global.MobileUpload) return;
@@ -13,7 +15,9 @@
     maxSizeMB: 0,
     targetInput: "",
     showToast: true,
-    onStart: null,
+    attachLink: false, //true = tapping the button offers "Choose photo" or "From link"
+    urlProxy: null, //Optional: function (url) { return "/api/proxy?u=" + encodeURIComponent(url); } for sites without CORS
+    onStart: null, //Receives (File | urlString, trigger)
     onUpload: null,
     onError: null
   };
@@ -95,6 +99,12 @@ html[data-theme="light"] .mum-overlay {
   font-size: .78rem; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere;
   max-height: 40vh; overflow: auto;
 }
+.mum-box input[type="url"] {
+  width: 100%; box-sizing: border-box; margin: 0 0 14px; padding: 10px 12px;
+  font: inherit; font-size: .92rem; color: var(--mum-text);
+  background: var(--mum-code); border: 1px solid var(--mum-border); border-radius: 10px; outline: 0;
+}
+.mum-box input[type="url"]:focus { border-color: #ff4d4f; }
 .mum-actions { display: flex; gap: 8px; justify-content: flex-end; }
 .mum-actions button {
   font: inherit; font-weight: 600; font-size: .9rem; padding: 8px 16px; border: 0;
@@ -104,6 +114,7 @@ html[data-theme="light"] .mum-overlay {
 `;
 
   var bindings = Object.create(null);
+  var urlBindings = Object.create(null);
   var input = null;
   var toast = null, toastText = null, toastWhy = null, toastTimer = null;
   var current = null;
@@ -281,6 +292,7 @@ html[data-theme="light"] .mum-overlay {
     catch (e) { return endpoint; }
   }
 
+  // ---- Upload from a local file ----
   function upload(f, trigger, opts) {
     if (/image\/\*/.test(opts.accept) && f.type && f.type.indexOf("image/") !== 0) {
       return fail(new Error("That doesn\u2019t look like an image."), trigger, opts);
@@ -288,19 +300,52 @@ html[data-theme="light"] .mum-overlay {
     if (opts.maxSizeMB && f.size > opts.maxSizeMB * 1024 * 1024) {
       return fail(new Error("That file is too big (max " + opts.maxSizeMB + " MB)."), trigger, opts);
     }
+    send(readBase64(f), f.name.replace(/\.[^.]+$/, ""), trigger, opts, f);
+  }
 
+  // ---- Upload from a link ----
+  function nameFromUrl(u) {
+    try {
+      var last = new URL(u).pathname.split("/").pop() || "";
+      return decodeURIComponent(last).replace(/\.[^.]+$/, "") || "image";
+    } catch (e) { return "image"; }
+  }
+
+  function uploadUrl(u, trigger, opts) {
+    u = String(u || "").trim();
+    if (!/^https?:\/\//i.test(u)) {
+      return fail(new Error("Enter a full link starting with http:// or https://"), trigger, opts);
+    }
+    var target = typeof opts.urlProxy === "function" ? opts.urlProxy(u) : u;
+    var p = fetch(target).then(function (res) {
+      if (!res.ok) throw new Error("Couldn\u2019t download that link (HTTP " + res.status + ").");
+      return res.blob();
+    }, function () {
+      throw new Error("That site doesn\u2019t allow its images to be fetched from here.");
+    }).then(function (blob) {
+      if (blob.type && blob.type.indexOf("image/") !== 0) throw new Error("That link isn\u2019t an image.");
+      if (opts.maxSizeMB && blob.size > opts.maxSizeMB * 1024 * 1024) {
+        throw new Error("That image is too big (max " + opts.maxSizeMB + " MB).");
+      }
+      return readBase64(blob);
+    });
+    send(p, nameFromUrl(u), trigger, opts, u);
+  }
+
+  // ---- Shared pipeline: takes a promise of base64, posts it to the endpoint ----
+  function send(b64Promise, name, trigger, opts, startArg) {
     busy = true;
     trigger.classList.add("mum-uploading");
     trigger.setAttribute("aria-busy", "true");
     notify(opts, "Uploading\u2026", "busy");
-    if (typeof opts.onStart === "function") opts.onStart(f, trigger);
+    if (typeof opts.onStart === "function") opts.onStart(startArg, trigger);
 
     var url = fullUrl(opts.endpoint);
 
-    readBase64(f).then(function (b64) {
+    b64Promise.then(function (b64) {
       var params = new URLSearchParams();
       params.set("image", b64);
-      params.set("name", f.name.replace(/\.[^.]+$/, ""));
+      params.set("name", name);
       return fetch(opts.endpoint, { method: "POST", body: params }).catch(function (e) {
         var err = new Error((e && e.message) || "Network error");
         err.info = { local: false, status: 0, statusText: "", url: url, message: err.message, body: "" };
@@ -322,6 +367,105 @@ html[data-theme="light"] .mum-overlay {
       function (u) { succeed(u, trigger, opts); },
       function (err) { fail(err, trigger, opts); }
     );
+  }
+
+  function openUrlPrompt(trigger, opts) {
+    ensureUI();
+    if (busy) return notify(opts, "Still uploading\u2026", "busy");
+    var old = doc.getElementById("mum-modal");
+    if (old) old.remove();
+
+    var overlay = doc.createElement("div");
+    overlay.id = "mum-modal";
+    overlay.className = "mum-overlay";
+    var box = doc.createElement("div");
+    box.className = "mum-box";
+    box.setAttribute("role", "dialog");
+    box.setAttribute("aria-modal", "true");
+    var h = doc.createElement("h3");
+    h.textContent = "Upload from link";
+    var field = doc.createElement("input");
+    field.type = "url";
+    field.placeholder = "https://example.com/image.png";
+    field.autocomplete = "off";
+    field.autocapitalize = "off";
+    field.spellcheck = false;
+    var actions = doc.createElement("div");
+    actions.className = "mum-actions";
+    var cancel = doc.createElement("button");
+    cancel.type = "button";
+    cancel.className = "alt";
+    cancel.textContent = "Cancel";
+    var go = doc.createElement("button");
+    go.type = "button";
+    go.textContent = "Upload";
+
+    function submit() {
+      var v = field.value;
+      overlay.remove();
+      uploadUrl(v, trigger, opts);
+    }
+    cancel.addEventListener("click", function () { overlay.remove(); });
+    go.addEventListener("click", submit);
+    field.addEventListener("keydown", function (e) { if (e.key === "Enter") submit(); });
+    overlay.addEventListener("click", function (e) { if (e.target === overlay) overlay.remove(); });
+
+    actions.append(cancel, go);
+    box.append(h, field, actions);
+    overlay.appendChild(box);
+    doc.body.appendChild(overlay);
+
+    // Prefill from clipboard if it holds a link (silently ignored if blocked)
+    if (navigator.clipboard && navigator.clipboard.readText) {
+      navigator.clipboard.readText().then(function (t) {
+        if (!field.value && /^https?:\/\/\S+$/i.test((t || "").trim())) {
+          field.value = t.trim(); field.select();
+        }
+      }, function () {});
+    }
+    field.focus();
+  }
+
+  function openChooser(trigger, opts) {
+    ensureUI();
+    if (busy) return notify(opts, "Still uploading\u2026", "busy");
+    var old = doc.getElementById("mum-modal");
+    if (old) old.remove();
+
+    var overlay = doc.createElement("div");
+    overlay.id = "mum-modal";
+    overlay.className = "mum-overlay";
+    var box = doc.createElement("div");
+    box.className = "mum-box";
+    box.setAttribute("role", "dialog");
+    box.setAttribute("aria-modal", "true");
+    var h = doc.createElement("h3");
+    h.textContent = "Add image";
+    var actions = doc.createElement("div");
+    actions.className = "mum-actions";
+
+    var cancel = doc.createElement("button");
+    cancel.type = "button";
+    cancel.className = "alt";
+    cancel.textContent = "Cancel";
+    var link = doc.createElement("button");
+    link.type = "button";
+    link.className = "alt";
+    link.textContent = "From link";
+    var photo = doc.createElement("button");
+    photo.type = "button";
+    photo.textContent = "Choose photo";
+
+    cancel.addEventListener("click", function () { overlay.remove(); });
+    link.addEventListener("click", function () { overlay.remove(); openUrlPrompt(trigger, opts); });
+    // openPicker runs inside this tap, so the browser still allows the file dialog
+    photo.addEventListener("click", function () { overlay.remove(); openPicker(trigger, opts); });
+    overlay.addEventListener("click", function (e) { if (e.target === overlay) overlay.remove(); });
+
+    actions.append(cancel, link, photo);
+    box.append(h, actions);
+    overlay.appendChild(box);
+    doc.body.appendChild(overlay);
   }
 
   function settle(trigger) {
@@ -360,7 +504,13 @@ html[data-theme="light"] .mum-overlay {
     for (var n = e.target; n && n !== doc; n = n.parentNode) {
       if (n.id && bindings[n.id]) {
         e.preventDefault();
-        openPicker(n, bindings[n.id]);
+        if (bindings[n.id].attachLink) openChooser(n, bindings[n.id]);
+        else openPicker(n, bindings[n.id]);
+        return;
+      }
+      if (n.id && urlBindings[n.id]) {
+        e.preventDefault();
+        openUrlPrompt(n, urlBindings[n.id]);
         return;
       }
     }
@@ -375,6 +525,18 @@ html[data-theme="light"] .mum-overlay {
     },
     detach: function (id) {
       delete bindings[String(id).replace(/^#/, "")];
+    },
+    attachUrl: function (id, options) {
+      id = String(id).replace(/^#/, "");
+      urlBindings[id] = merge(DEFAULTS, options);
+      return { detach: function () { delete urlBindings[id]; } };
+    },
+    detachUrl: function (id) {
+      delete urlBindings[String(id).replace(/^#/, "")];
+    },
+    fromUrl: function (url, trigger, options) {
+      ensureUI();
+      uploadUrl(url, trigger, merge(DEFAULTS, options));
     }
   };
 })(window);

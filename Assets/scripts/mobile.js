@@ -680,7 +680,8 @@
       
       // Adds a new line if the user already typed something
       commentBox.value += (commentBox.value ? '\n' : '') + markdownImage;
-    }
+    },
+    attachLink: true
   });
 
     const me = authData && authData.auth ? authData.user : null;
