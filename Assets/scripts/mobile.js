@@ -667,7 +667,7 @@
         <textarea id="pv-input" placeholder="Write a comment…"></textarea>
         <div style="display: flex; flex-direction: row; gap: 8px; align-items: center;">
         <button id="pv-send">Post comment</button>
-        <i data-lucide="image-up"></i>
+        <i data-lucide="image-up" id="pv-upload"></i>
         </div>
         <div class="pv-msg" id="pv-msg"></div>
       </div>`;
