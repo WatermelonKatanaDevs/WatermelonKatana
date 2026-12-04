@@ -22,23 +22,28 @@
       margin: 0 auto;
       padding: 6px 0;
     }
+
     .config div {
       margin: 10px 20px;
     }
+
     .config h3 {
       max-width: 50vw;
       text-align: left;
       flex: 1;
       min-width: 220px;
     }
+
     @media (max-width: 600px) {
       .config {
         flex-direction: column;
         align-items: flex-start;
       }
+
       .config h3 {
         max-width: 100%;
       }
+
       .config div {
         margin: 5px 0;
       }
@@ -66,21 +71,32 @@
     </div>
   </div>
   <div class="config">
-    <h3>Signed-in banner background:</h3>
+    <h3> Mature user: </h3>
 
     <div>
       <label>
-        <input type="checkbox" id="signedin-banner-toggle" onchange="setsignedinbanner(this.checked)">
+        <input type="checkbox" id="mature" onchange="setMature(this.checked)">
         <span class="checkbox"></span>
       </label>
     </div>
+  </div>
+
+  <h3>Signed-in banner background:</h3>
+
+  <div>
+    <label>
+      <input type="checkbox" id="signedin-banner-toggle" onchange="setsignedinbanner(this.checked)">
+      <span class="checkbox"></span>
+    </label>
+  </div>
   </div>
   <div class="config">
     <h3>User hover previews:</h3>
 
     <div>
       <label>
-        <input type="checkbox" id="user-preview-toggle" onchange="localStorage.setItem('user-preview', this.checked ? 'on' : 'off')">
+        <input type="checkbox" id="user-preview-toggle"
+          onchange="localStorage.setItem('user-preview', this.checked ? 'on' : 'off')">
         <span class="checkbox"></span>
       </label>
     </div>
@@ -90,7 +106,8 @@
 
     <div>
       <label>
-        <input type="checkbox" id="wordmark-icon-toggle" onchange="localStorage.setItem('wordmark-icon', this.checked ? 'on' : 'off')">
+        <input type="checkbox" id="wordmark-icon-toggle"
+          onchange="localStorage.setItem('wordmark-icon', this.checked ? 'on' : 'off')">
         <span class="checkbox"></span>
       </label>
     </div>
@@ -146,14 +163,15 @@
       body[key] = value;
       await fetch("/api/auth/update", {
         method: "PUT",
-        headers: { "Content-Type": "application/json" },
+        headers: {"Content-Type": "application/json"},
         body: JSON.stringify(body),
       });
       currentuser[key] = value;
     }
 
-    function setsignedinbanner(value) { savepref("signedinbanner", value); }
-    function setanonymous(value) { savepref("anonymous", value); }
+    function setsignedinbanner(value) {savepref("signedinbanner", value);}
+    function setanonymous(value) {savepref("anonymous", value);}
+    function setMature(value) {savepref("mature", value)}
   </script>
   <!-- <div id="footer"> -->
   </div>

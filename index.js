@@ -175,7 +175,7 @@ function send404(req, res) {
 
 
 app.get("/dashboard", (req, res) => res.sendFile(cldir + "/dashboard.html")); // Dashboard page
-app.get("/preferences", (req, res) => sendMobilePage(req, res, "/preferences.html")); // Preferences page
+app.get("/preferences", (req, res) => sendMobilePage(req, res, "/users/profile/preferences.html")); // Preferences page
 app.get("/profile", (req, res) => {
   if (isMobileRequest(req)) return res.sendFile(cldir + "/mobile.html");
   return res.redirect("/profile/edit");
