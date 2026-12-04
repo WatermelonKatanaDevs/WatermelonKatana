@@ -667,7 +667,7 @@
         <textarea id="pv-input" placeholder="Write a comment…"></textarea>
         <div style="display: flex; flex-direction: row; gap: 8px; align-items: center;">
         <button id="pv-send">Post comment</button>
-        <i data-lucide="image-up"></i>
+        <i data-lucide="image-up" id="pv-upload"></i>
         </div>
         <div class="pv-msg" id="pv-msg"></div>
       </div>`;
@@ -680,7 +680,8 @@
       
       // Adds a new line if the user already typed something
       commentBox.value += (commentBox.value ? '\n' : '') + markdownImage;
-    }
+    },
+    attachLink: true
   });
 
     const me = authData && authData.auth ? authData.user : null;
@@ -1723,6 +1724,7 @@ async function renderNotifs() {
       return;
     }
     const project = composeMode === "project";
+    const forum = composeMode === "forum";
     composeScroll.innerHTML = `
       <div class="auth-error" id="cv-error" hidden></div>
       <form class="auth-form" id="cv-form">
@@ -1739,15 +1741,17 @@ async function renderNotifs() {
         </div>
         ` : ""}
         <div class="field-label">${project ? "Description" : "Post"}</div>
-        <textarea class="auth-input" name="content" ${project ? "" : "required"}></textarea>
+        <textarea id="cv-content" class="auth-input" name="content" ${project ? "" : "required"}></textarea>
         <div class="field-label">Tags (separated by commas)</div>
         <input class="auth-input" name="tags" type="text" placeholder="game, platformer" autocapitalize="none" autocomplete="off">
         <label class="check-row"><input type="checkbox" name="mature"> Mature content</label>
         <label class="check-row"><input type="checkbox" name="hidden"> Hidden (unlisted)</label>
+        ${forum ? `<i data-lucide="image-up" id="cv-image-up"></i>` : ""}
         <button class="auth-btn" id="cv-submit" type="submit">Publish</button>
       </form>`;
+      
     document.getElementById("cv-form").addEventListener("submit", submitCompose);
-
+        
     const thumbInput = document.getElementById("cv-thumb");
     if (thumbInput) {
       thumbInput.addEventListener("change", () => {
@@ -1763,7 +1767,23 @@ async function renderNotifs() {
         }
       });
     }
+
+    if (window.lucide) lucide.createIcons();
+    if (forum) {
+      MobileUpload.attach('cv-image-up', {
+    onUpload: function(url) {
+      const commentBox = document.getElementById('cv-content');
+      const markdownImage = `![height=100](${url})`;
+      commentBox.value += (commentBox.value ? '\n' : '') + markdownImage;
+    }
+  });
+    }
+
+    
+
   }
+
+    
 
   async function uploadThumbnail(file) {
     if (typeof _arrayBufferToBase64 !== "function") throw new Error("mediaupload.js didn't load, check its path.");

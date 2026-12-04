@@ -12,6 +12,7 @@
     <script src="/scripts/markdown.js"></script>
   <script src="/scripts/script.js"></script>
     <script src="/scripts/EmojiPicker.js"></script>
+    <script src="/scripts/mobileupload.js"></script>
     <script src="/scripts/markdowntextbox.js"></script>
     <script src="/scripts/forum.js"></script>
     <!-- <script src="https://unpkg.com/@ruffle-rs/ruffle"></script> -->
@@ -149,7 +150,6 @@
               game.src = location.origin + "/editor/project/" + pid + "/deployment";
               break;
             case "cdo":
-              //do magic
               game.src = location.origin + "/turbowarp?u=" + data.link;
               break;
             case "scratch":

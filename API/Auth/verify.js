@@ -33,8 +33,7 @@ function emailtemplate(username, heading, intro, buttonlabel, buttonurl, footnot
             </td></tr></table>
             <p style="margin:0 0 22px;font-size:12px;color:#b0b0b0;word-break:break-all;">or paste this link:<br><a href="${buttonurl}" style="color:#ff9c9c;text-decoration:none;">${buttonurl}</a></p>
             <div style="border-top:1px solid #3d3d3d;padding-top:20px;text-align:center;">
-              <img src="${gif}" alt="uni" width="200" style="max-width:200px;border-radius:10px;border:1px solid #3d3d3d;">
-              <div style="font-size:12px;color:#b0b0b0;margin-top:8px;">a uni gif from dev (dev_site)</div>
+              <div style="font-size:12px;color:#b0b0b0;margin-top:8px;">From WatermelonKatana</div>
             </div>
             <p style="margin:20px 0 0;font-size:12px;color:#b0b0b0;">${footnote}</p>
           </td></tr>
