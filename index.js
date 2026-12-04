@@ -167,17 +167,17 @@ function isMobileRequest(req) {
 }
 
 function sendMobilePage(req, res, desktopPage) {
-  return res.sendFile(cldir + (isMobileRequest(req) ? "/mobile.html" : desktopPage));
+  return res.sendFile(cldir + (isMobileRequest(req) ? "/mobile/mobile.html" : desktopPage));
 }
 function send404(req, res) {
-  return res.status(404).sendFile(cldir + (wantsMobile(req) ? "/mobile404.html" : "/404.html"));
+  return res.status(404).sendFile(cldir + (wantsMobile(req) ? "/mobile/mobile404.html" : "/404.html"));
 }
 
 
 app.get("/dashboard", (req, res) => res.sendFile(cldir + "/dashboard.html")); // Dashboard page
 app.get("/preferences", (req, res) => sendMobilePage(req, res, "/users/profile/preferences.html")); // Preferences page
 app.get("/profile", (req, res) => {
-  if (isMobileRequest(req)) return res.sendFile(cldir + "/mobile.html");
+  if (isMobileRequest(req)) return res.sendFile(cldir + "/mobile/mobile.html");
   return res.redirect("/profile/edit");
 }); // Mobile profile tab; desktop users use the existing profile editor
 app.get("/register", makeFormToken, (req, res) => res.sendFile(cldir + "/users/auth/register.html")); // Registration page
@@ -419,7 +419,7 @@ app.get("/forum/discussion/:id", checkAuth, makeFormToken, async (req, res) => {
   post.views = post.viewers.length;
   if (isMobileRequest(req)) {
     await post.save();
-    return res.sendFile(cldir + "/mobile.html");
+    return res.sendFile(cldir + "/mobile/mobile.html");
   }
   sendFileReplace(res, "./Pages/forum/discussion.html", (s) => s.replace("<!--og:meta-->", () => `
     <meta property="og:title" content="${makeLiteralChars(post.title)}"/>
