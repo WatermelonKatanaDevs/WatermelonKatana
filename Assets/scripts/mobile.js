@@ -1746,6 +1746,7 @@ async function renderNotifs() {
         <label class="check-row"><input type="checkbox" name="mature"> Mature content</label>
         <label class="check-row"><input type="checkbox" name="hidden"> Hidden (unlisted)</label>
         ${forum ? `<i data-lucide="image-up" id="cv-image-up"></i>` : ""}
+        <button class="auth-btn" id="cv-submit" type="submit">Publish</button>
       </form>`;
       
     document.getElementById("cv-form").addEventListener("submit", submitCompose);
@@ -1766,13 +1767,18 @@ async function renderNotifs() {
       });
     }
 
-    MobileUpload.attach('cv-image-up', {
+    if (window.lucide) lucide.createIcons();
+    if (forum) {
+      MobileUpload.attach('cv-image-up', {
     onUpload: function(url) {
       const commentBox = document.getElementById('cv-content');
       const markdownImage = `![height=100](${url})`;
       commentBox.value += (commentBox.value ? '\n' : '') + markdownImage;
     }
   });
+    }
+
+    
 
   }
 
