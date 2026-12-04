@@ -537,17 +537,17 @@ module.exports = class {
       var link = this.name === "posts" ? "/forum/discussion/" + post._id : "/project/" + post._id;
       await this.notifyUserFollowers(user.username + " commented", user, post.title, link);
       await this.notifyUserMentions(content, user, post.title, link);
-      const owner = await Users.findOne({$or: [{_id: post.posterId }, {anonname: post.poster}]});
+      const owner = await Users.findOne({_id: post.posterId });
       if (!owner) return res.status(404).json({
         message: "Fetch not successful",
         error: "Owner not found",
       });
       var type = this.name === "posts" ? "discussion" : "project";
-      console.log(`Owner: ${owner.username} #${owner.id} / Poster ${post.poster} #${post._id} / User: ${user.username} #${user.id} / Notify Owner? ${(owner.id !== user.id)}`)
       if (owner.id !== user.id) {
         user = anonify(user);
         owner.notify(user.username + " commented on your " + type, post.name, link, user._id, user.username);
       }
+      console.log(`Owner: ${owner.username} #${owner.id} / Poster: ${user.username} #${user.id} / Notify Owner? ${(owner.id !== user.id)}\nNotifications:${owner.notifications.join(",")}`)
       await owner.save();
       res.locals.clearCookie();
       res.status(201).json({
