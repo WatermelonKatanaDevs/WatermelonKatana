@@ -45,8 +45,8 @@ module.exports = class {
     return Promise.all([...new Set(message.match(/(?<=@)[^\s]+/g))].map(async function (name) {
       var mention = await Users.findOne({$or: [{username: name }, {anonname: name}]});
       if (!mention) { return }
-      user = anonify(user, isadmin(mention.role));
-      mention.notify(user.username + " mentioned you!", content, link, user.id, user.username);
+      var userAnon = anonify(user, isadmin(mention.role));
+      mention.notify(userAnon.username + " mentioned you!", content, link, userAnon.id, userAnon.username);
       await mention.save();
     }));
   }
@@ -544,9 +544,8 @@ module.exports = class {
       });
       var type = this.name === "posts" ? "discussion" : "project";
       if (owner.id !== user.id) {
-        user = anonify(user);
-        console.log(user.username + " commented on your " + type, post.name, link, user.id, user.username);
-        owner.notify(user.username + " commented on your " + type, post.name, link, user.id, user.username);
+        var userAnon = anonify(user);
+        owner.notify(userAnon.username + " commented on your " + type, post.name, link, userAnon.id, userAnon.username);
       }
       console.log(`Owner: ${owner.username} #${owner.id} / Poster: ${user.username} #${user.id} / Notify Owner? ${(owner.id !== user.id)}\nNotifications:${owner.notifications.join(",")}`)
       await owner.save();
