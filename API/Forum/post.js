@@ -543,7 +543,7 @@ module.exports = class {
         error: "Owner not found",
       });
       var type = this.name === "posts" ? "discussion" : "project";
-      console.log(`Owner: ${owner.username} #${owner._id} / Poster ${post.poster} #${post._id} / User: ${user.username} #${user._id}`)
+      console.log(`Owner: ${owner.username} #${owner.id} / Poster ${post.poster} #${post._id} / User: ${user.username} #${user.id} / Notify Owner? ${(owner.id !== user.id)}`)
       if (owner.id !== user.id) {
         user = anonify(user);
         owner.notify(user.username + " commented on your " + type, post.name, link, user._id, user.username);
