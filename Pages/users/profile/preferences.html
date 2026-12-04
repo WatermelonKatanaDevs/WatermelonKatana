@@ -80,14 +80,15 @@
       </label>
     </div>
   </div>
+  <div class="config">
+    <h3>Signed-in banner background:</h3>
 
-  <h3>Signed-in banner background:</h3>
-
-  <div>
-    <label>
-      <input type="checkbox" id="signedin-banner-toggle" onchange="setsignedinbanner(this.checked)">
-      <span class="checkbox"></span>
-    </label>
+    <div>
+      <label>
+        <input type="checkbox" id="signedin-banner-toggle" onchange="setsignedinbanner(this.checked)">
+        <span class="checkbox"></span>
+      </label>
+    </div>
   </div>
   </div>
   <div class="config">
@@ -142,6 +143,7 @@
       const data = await getAuth();
       currentuser = data.user;
       if (currentuser) {
+        document.querySelector("#mature").checked = currentuser.mature;
         document.querySelector("#signedin-banner-toggle").checked = !!currentuser.signedinbanner;
         document.querySelector("#anonymous-toggle").checked = !!currentuser.anonymous;
         // document.querySelector("#allow-userdata-toggle").checked = !!currentuser.allowuserdata;
