@@ -547,7 +547,6 @@ module.exports = class {
         var userAnon = anonify(user);
         owner.notify(userAnon.username + " commented on your " + type, post.name, link, userAnon.id, userAnon.username);
       }
-      console.log(`Owner: ${owner.username} #${owner.id} / Poster: ${user.username} #${user.id} / Notify Owner? ${(owner.id !== user.id)}\nNotifications:${owner.notifications.join(",")}`)
       await owner.save();
       res.locals.clearCookie();
       res.status(201).json({
