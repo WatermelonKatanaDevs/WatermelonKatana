@@ -545,7 +545,8 @@ module.exports = class {
       var type = this.name === "posts" ? "discussion" : "project";
       if (owner.id !== user.id) {
         user = anonify(user);
-        owner.notify(user.username + " commented on your " + type, post.name, link, user._id, user.username);
+        console.log(user.username + " commented on your " + type, post.name, link, user.id, user.username);
+        owner.notify(user.username + " commented on your " + type, post.name, link, user.id, user.username);
       }
       console.log(`Owner: ${owner.username} #${owner.id} / Poster: ${user.username} #${user.id} / Notify Owner? ${(owner.id !== user.id)}\nNotifications:${owner.notifications.join(",")}`)
       await owner.save();
