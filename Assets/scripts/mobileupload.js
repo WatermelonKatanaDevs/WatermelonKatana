@@ -18,6 +18,23 @@
     onError: null
   };
 
+  var STATUS_HINTS = {
+    400: "The server couldn\u2019t understand the upload. The file may be corrupted or in an unsupported format.",
+    401: "You\u2019re not logged in, or your session expired. Try logging in again.",
+    403: "You don\u2019t have permission to upload here.",
+    404: "The upload address wasn\u2019t found. The endpoint may be wrong.",
+    405: "The server doesn\u2019t accept uploads at this address.",
+    408: "The upload took too long and timed out. Try a smaller file or a better connection.",
+    413: "That file is too large for the server to accept. Try a smaller image.",
+    415: "The server doesn\u2019t support that file type.",
+    422: "The server rejected the file. It may be invalid or not an image.",
+    429: "You\u2019re uploading too fast. Wait a bit and try again.",
+    500: "The server hit an error while handling the upload.",
+    502: "The server is temporarily unreachable. Try again in a moment.",
+    503: "The server is busy or down for maintenance. Try again soon.",
+    504: "The server took too long to respond. Try again."
+  };
+
   var STYLE_ID = "mum-style";
   var CSS = `
 .mum-input { position: fixed; top: 0; left: 0; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
@@ -38,7 +55,15 @@ html[data-theme="light"] .mum-toast { --mum-bg: #fff; --mum-text: #111; --mum-bo
 .mum-toast.ok { color: #00e676; }
 html[data-theme="light"] .mum-toast.ok { color: #00a152; }
 .mum-toast.err { background: rgba(255, 77, 79, 0.95); color: #fff; border-color: transparent; }
+.mum-toast.err.show { pointer-events: auto; }
 .mum-toast-text { overflow-wrap: anywhere; }
+
+.mum-why {
+  flex: 0 0 auto; background: none; border: 0; padding: 0; margin: 0;
+  font: inherit; font-weight: 700; color: inherit; text-decoration: underline;
+  cursor: pointer; white-space: nowrap; -webkit-tap-highlight-color: transparent;
+}
+.mum-why[hidden] { display: none; }
 
 .mum-spin {
   display: none; flex: 0 0 auto; width: 14px; height: 14px; border-radius: 50%;
@@ -47,13 +72,43 @@ html[data-theme="light"] .mum-toast.ok { color: #00a152; }
 }
 .mum-toast.busy .mum-spin { display: block; }
 @keyframes mumSpin { to { transform: rotate(360deg); } }
+
+.mum-overlay {
+  --mum-bg: #1e1e1e; --mum-text: #fff; --mum-muted: rgba(255, 255, 255, 0.7);
+  --mum-border: rgba(255, 255, 255, 0.12); --mum-code: rgba(255, 255, 255, 0.06); --mum-btn: #3a3a3a;
+  position: fixed; inset: 0; z-index: 10004; display: flex; align-items: center; justify-content: center;
+  padding: 16px; background: rgba(0, 0, 0, 0.6); font-family: inherit;
+}
+html[data-theme="light"] .mum-overlay {
+  --mum-bg: #fff; --mum-text: #111; --mum-muted: rgba(0, 0, 0, 0.65);
+  --mum-border: rgba(0, 0, 0, 0.12); --mum-code: rgba(0, 0, 0, 0.05); --mum-btn: #e6e6e6;
+}
+.mum-box {
+  width: 100%; max-width: 440px; max-height: 85vh; overflow: auto;
+  padding: 18px; border-radius: 16px; background: var(--mum-bg); color: var(--mum-text);
+  border: 1px solid var(--mum-border); box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
+}
+.mum-box h3 { margin: 0 0 8px; font-size: 1.1rem; }
+.mum-box p { margin: 0 0 12px; font-size: .92rem; line-height: 1.4; color: var(--mum-muted); }
+.mum-box pre {
+  margin: 0 0 14px; padding: 10px; border-radius: 10px; background: var(--mum-code);
+  font-size: .78rem; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere;
+  max-height: 40vh; overflow: auto;
+}
+.mum-actions { display: flex; gap: 8px; justify-content: flex-end; }
+.mum-actions button {
+  font: inherit; font-weight: 600; font-size: .9rem; padding: 8px 16px; border: 0;
+  border-radius: 999px; cursor: pointer; background: #ff4d4f; color: #fff;
+}
+.mum-actions button.alt { background: var(--mum-btn); color: var(--mum-text); }
 `;
 
   var bindings = Object.create(null);
   var input = null;
-  var toast = null, toastText = null, toastTimer = null;
+  var toast = null, toastText = null, toastWhy = null, toastTimer = null;
   var current = null;
   var busy = false;
+  var lastError = null;
 
   function merge(a, b) {
     var out = {}, k;
@@ -110,16 +165,95 @@ html[data-theme="light"] .mum-toast.ok { color: #00a152; }
     spin.className = "mum-spin";
     toastText = doc.createElement("span");
     toastText.className = "mum-toast-text";
-    toast.append(spin, toastText);
+    toastWhy = doc.createElement("button");
+    toastWhy.type = "button";
+    toastWhy.className = "mum-why";
+    toastWhy.textContent = "find out why";
+    toastWhy.hidden = true;
+    toastWhy.addEventListener("click", function () {
+      clearTimeout(toastTimer);
+      toast.classList.remove("show");
+      if (lastError) showErrorDetails(lastError);
+    });
+    toast.append(spin, toastText, toastWhy);
     doc.body.appendChild(toast);
   }
 
-  function notify(opts, text, kind, ms) {
+  function notify(opts, text, kind, ms, why) {
     if (!opts || opts.showToast === false) return;
     clearTimeout(toastTimer);
     toastText.textContent = text;
+    toastWhy.hidden = !why;
     toast.className = "mum-toast show" + (kind ? " " + kind : "");
     if (ms) toastTimer = setTimeout(function () { toast.classList.remove("show"); }, ms);
+  }
+
+  function showErrorDetails(info) {
+    var old = doc.getElementById("mum-modal");
+    if (old) old.remove();
+
+    var hint;
+    if (info.local) {
+      hint = "This was caught on your device before anything was sent to the server.";
+    } else if (info.status) {
+      hint = STATUS_HINTS[info.status] ||
+        (info.status >= 500 ? "The server had a problem." : "The request was rejected.");
+    } else {
+      hint = "The request never got a response. Check your connection.";
+    }
+
+    var status = info.local
+      ? "No request sent"
+      : (info.status ? info.status + " " + (info.statusText || "") : "No response");
+
+    var lines = [
+      "Status: " + status,
+      "URL: " + info.url,
+      "Method: POST",
+      "Time: " + new Date().toLocaleString(),
+      "Error: " + (info.message || "none")
+    ];
+    if (!info.local) {
+      lines.push("Server response: " + (info.body ? info.body.slice(0, 500) : "(empty)"));
+    }
+    var details = lines.join("\n");
+
+    var overlay = doc.createElement("div");
+    overlay.id = "mum-modal";
+    overlay.className = "mum-overlay";
+    var box = doc.createElement("div");
+    box.className = "mum-box";
+    box.setAttribute("role", "dialog");
+    box.setAttribute("aria-modal", "true");
+    var h = doc.createElement("h3");
+    h.textContent = "Why your upload failed";
+    var p = doc.createElement("p");
+    p.textContent = hint;
+    var pre = doc.createElement("pre");
+    pre.textContent = details;
+    var actions = doc.createElement("div");
+    actions.className = "mum-actions";
+    var copy = doc.createElement("button");
+    copy.type = "button";
+    copy.className = "alt";
+    copy.textContent = "Copy";
+    copy.addEventListener("click", function () {
+      var done = function (t) { copy.textContent = t; };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(details).then(function () { done("Copied"); }, function () { done("Copy failed"); });
+      } else {
+        done("Copy failed");
+      }
+    });
+    var close = doc.createElement("button");
+    close.type = "button";
+    close.textContent = "Close";
+    close.addEventListener("click", function () { overlay.remove(); });
+    overlay.addEventListener("click", function (e) { if (e.target === overlay) overlay.remove(); });
+    actions.append(copy, close);
+    box.append(h, p, pre, actions);
+    overlay.appendChild(box);
+    doc.body.appendChild(overlay);
   }
 
   function openPicker(trigger, opts) {
@@ -142,6 +276,11 @@ html[data-theme="light"] .mum-toast.ok { color: #00a152; }
     upload(f, current.trigger, current.opts);
   }
 
+  function fullUrl(endpoint) {
+    try { return new URL(endpoint, global.location.href).href; }
+    catch (e) { return endpoint; }
+  }
+
   function upload(f, trigger, opts) {
     if (/image\/\*/.test(opts.accept) && f.type && f.type.indexOf("image/") !== 0) {
       return fail(new Error("That doesn\u2019t look like an image."), trigger, opts);
@@ -156,20 +295,31 @@ html[data-theme="light"] .mum-toast.ok { color: #00a152; }
     notify(opts, "Uploading\u2026", "busy");
     if (typeof opts.onStart === "function") opts.onStart(f, trigger);
 
+    var url = fullUrl(opts.endpoint);
+
     readBase64(f).then(function (b64) {
       var params = new URLSearchParams();
       params.set("image", b64);
       params.set("name", f.name.replace(/\.[^.]+$/, ""));
-      return fetch(opts.endpoint, { method: "POST", body: params });
+      return fetch(opts.endpoint, { method: "POST", body: params }).catch(function (e) {
+        var err = new Error((e && e.message) || "Network error");
+        err.info = { local: false, status: 0, statusText: "", url: url, message: err.message, body: "" };
+        throw err;
+      });
     }).then(function (res) {
-      return res.json().catch(function () { return {}; }).then(function (data) {
+      return res.text().then(function (text) {
+        var data = {};
+        try { data = JSON.parse(text) || {}; } catch (e) {}
         if (res.status > 206 || !data.media || !data.media.url) {
-          throw new Error((data.message || "Upload failed (HTTP " + res.status + ")") + (data.error ? ". " + data.error : ""));
+          var msg = (data.message || "Upload failed (HTTP " + res.status + ")") + (data.error ? ". " + data.error : "");
+          var err = new Error(msg);
+          err.info = { local: false, status: res.status, statusText: res.statusText, url: url, message: msg, body: text };
+          throw err;
         }
         return data.media.url;
       });
     }).then(
-      function (url) { succeed(url, trigger, opts); },
+      function (u) { succeed(u, trigger, opts); },
       function (err) { fail(err, trigger, opts); }
     );
   }
@@ -182,6 +332,7 @@ html[data-theme="light"] .mum-toast.ok { color: #00a152; }
 
   function succeed(url, trigger, opts) {
     settle(trigger);
+    lastError = null;
     notify(opts, "Uploaded!", "ok", 1600);
 
     var target = opts.targetInput ? doc.getElementById(opts.targetInput) : null;
@@ -197,7 +348,11 @@ html[data-theme="light"] .mum-toast.ok { color: #00a152; }
   function fail(err, trigger, opts) {
     settle(trigger);
     console.error(err);
-    notify(opts, err && err.message ? err.message : "Upload failed.", "err", 4500);
+    var message = err && err.message ? err.message : "Upload failed.";
+    lastError = err && err.info ? err.info : {
+      local: true, status: 0, statusText: "", url: fullUrl(opts.endpoint), message: message, body: ""
+    };
+    notify(opts, message, "err", 8000, true);
     if (typeof opts.onError === "function") opts.onError(err, trigger);
   }
 
