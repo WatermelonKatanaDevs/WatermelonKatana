@@ -12,7 +12,7 @@
     endpoint: "/api/media/upload",
     accept: "image/*",
     capture: "", //Force opens user camera, "environment" for back camera, "user" for front camera
-    maxSizeMB: 0,
+    maxSizeMB: 10,
     targetInput: "",
     showToast: true,
     attachLink: false, //true = tapping the button offers "Choose photo" or "From link"
