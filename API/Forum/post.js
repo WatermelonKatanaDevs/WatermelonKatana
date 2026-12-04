@@ -46,7 +46,7 @@ module.exports = class {
       var mention = await Users.findOne({$or: [{username: name }, {anonname: name}]});
       if (!mention) { return }
       user = anonify(user, isadmin(mention.role));
-      mention.notify(user.username + " mentioned you!", content, link, user._id, user.username);
+      mention.notify(user.username + " mentioned you!", content, link, user.id, user.username);
       await mention.save();
     }));
   }
