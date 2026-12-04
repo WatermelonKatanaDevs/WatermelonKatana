@@ -1,5 +1,5 @@
 const pid = location.pathname.split("/")[2];
-const projectOwner = <!--project-owner-->;
+const projectOwner = window.PROJECT_OWNER === true;
 const platforms = { cdo: "code.org", khan: "Khan Academy", scratch: "Scratch", embed: "Unknown", wk: "Watermelon Katana", swf: "Flash", editor: "Node Editor" };
 let project = null;
 const KEYS = {};
