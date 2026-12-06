@@ -2,6 +2,7 @@
 
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -10,13 +11,23 @@
   <link rel="icon" type="image/png" sizes="32x32" href="/favicon/favicon-32x32.png">
   <link rel="icon" type="image/png" sizes="16x16" href="/favicon/favicon-16x16.png">
   <link rel="manifest" href="/site.webmanifest">
-  <meta property="og:title" content="FAQ | WatermelonKatana"/>
-  <meta property="og:type" content="profile"/>
-  <meta property="og:description" content="The WatermelonKatana FAQ"/>
+  <meta property="og:title" content="FAQ | WatermelonKatana" />
+  <meta property="og:type" content="profile" />
+  <meta property="og:description" content="The WatermelonKatana FAQ" />
   <link rel="stylesheet" type="text/css" href="/styles/style.css">
+  <style>
+    h1 {
+      font-size: 3em
+    }
+
+    h2 {
+      font-size: 2.5em
+    }
+  </style>
   <script src="/scripts/markdown.js"></script>
   <script src="/scripts/script.js"></script>
 </head>
+
 <body>
   <script src="/scripts/navbar.js"></script>
 
@@ -24,21 +35,31 @@
 
   <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
   <script src="/scripts/md-render.js"></script>
-  <noscript> 
+  <noscript>
     <div id="bookmarks" style="text-align: center">
       <h1>FAQ</h1>
       <br>
-      <h2><a href="https://raw.githubusercontent.com/WatermelonKatanaDevs/WatermelonKatana/refs/heads/main/README.md">Watermelonkatana Overview</a></h2>
-      <h2><a href="https://raw.githubusercontent.com/WatermelonKatanaDevs/discussions/refs/heads/main/announcements/current_announcement.md">Website Announcements</a></h2>
-      <h2><a href="https://raw.githubusercontent.com/WatermelonKatanaDevs/WatermelonKatana/refs/heads/main/Assets/md/tos.md">Terms Of Service</a></h2>
-      <h2><a href="https://raw.githubusercontent.com/WatermelonKatanaDevs/WatermelonKatana/refs/heads/main/Assets/md/posting_guidelines.md">Posting Guidelines</a></h2>
-      <h2><a href="https://raw.githubusercontent.com/WatermelonKatanaDevs/TurboWarp/refs/heads/main/README.md">Turbowarp Guide</a></h2>
+      <h2><a
+          href="https://raw.githubusercontent.com/WatermelonKatanaDevs/WatermelonKatana/refs/heads/main/README.md">Watermelonkatana
+          Overview</a></h2>
+      <h2><a
+          href="https://raw.githubusercontent.com/WatermelonKatanaDevs/discussions/refs/heads/main/announcements/current_announcement.md">Website
+          Announcements</a></h2>
+      <h2><a
+          href="https://raw.githubusercontent.com/WatermelonKatanaDevs/WatermelonKatana/refs/heads/main/Assets/md/tos.md">Terms
+          Of Service</a></h2>
+      <h2><a
+          href="https://raw.githubusercontent.com/WatermelonKatanaDevs/WatermelonKatana/refs/heads/main/Assets/md/posting_guidelines.md">Posting
+          Guidelines</a></h2>
+      <h2><a href="https://raw.githubusercontent.com/WatermelonKatanaDevs/TurboWarp/refs/heads/main/README.md">Turbowarp
+          Guide</a></h2>
     </div>
     <p style="text-align: center;">
       This noscript page is <b>not</b> maintained in noscript mode things may change<br>
       This site requires JS to function!<br>
       We may at some point update it to show some content, but it will be plain output from our API.<br>
-      In order to do anything else with our services trust our site with JS all elements with loading... will not be resolved otherwise
+      In order to do anything else with our services trust our site with JS all elements with loading... will not be
+      resolved otherwise
     </p>
   </noscript>
   <script>
@@ -80,19 +101,19 @@
           <h1>FAQ</h1>
           <br>
           ${Object.keys(updatePages)
-            .map(page => 
-              `<h2><a href="/faq?page=${page}">${page.replace(/_/g, " ").replace(/\b\w/g, e => e.toUpperCase())}</a></h2>`
-            )
-            .join("")}
+          .map(page =>
+            `<h2><a href="/faq?page=${page}">${page.replace(/_/g, " ").replace(/\b\w/g, e => e.toUpperCase())}</a></h2>`
+          )
+          .join("")}
         </div>`;
       document.querySelector("#content").innerHTML = bookmarks;
     }
 
     // Main logic for page loading
-    window.onload = function() {
+    window.onload = function () {
       const page = new URLSearchParams(location.search).get("page") || "";
       const fileUrl = updatePages[page];
-      
+
       if (fileUrl) {
         // Fetch the Markdown content if the page exists in updatePages
         const fullUrl = `https://raw.githubusercontent.com/WatermelonKatanaDevs/${fileUrl}`;
@@ -104,4 +125,5 @@
     };
   </script>
 </body>
+
 </html>
