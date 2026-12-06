@@ -156,7 +156,7 @@ function forumHTML(list, tok) {
     a.innerHTML = `
       <div class="post-top">
         <h2>${previewContent(post.title, 100)}</h2>
-        <p style="display: inline;">${previewContent(post.content, 100)}
+        <p style="display: inline;">${convertMarkdown(previewContent(post.content, 100))}
         <br>
       By: <object><a class="author-link" href="/user/${post.poster}"><span class="comment-avatar author-pfp">${focalimg(post.authoravatar || "/images/default_pfp.png", post.authorpos)}</span><i>${post.poster}</i>${post.anon ? " (Anonymous)": ""}</a></object> | Views: ${post.views} | Active ${relativeDate(post.activeAt)}</p>
       <div class="forum-tags">${tagHTML(post.tags)}</div>
