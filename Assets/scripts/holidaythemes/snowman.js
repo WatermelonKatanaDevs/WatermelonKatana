@@ -1,8 +1,8 @@
-/*!
-   <script type="module">
-     import { WinterSnowman } from '/scripts/holidaythemes/snowman.js';
-     const theme = WinterSnowman.create();
-   </script>
+/*
+ *   <script type="module">
+ *     import { WinterSnowman } from '/scripts/holidaythemes/snowman.js';
+ *     const theme = WinterSnowman.create();
+ *   </script>
  */
 
 const TAU = Math.PI * 2;
@@ -11,27 +11,30 @@ const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const MAX_FLAKES = 700;
 
 const CSS = `
-.wsm{position:fixed;right:calc(10px + env(safe-area-inset-right,0px));bottom:calc(4px + env(safe-area-inset-bottom,0px));
-  width:clamp(84px,17vw,128px);z-index:9998;padding:0;margin:0;border:0;background:none;cursor:pointer;
-  -webkit-tap-highlight-color:transparent;font:inherit}
-.wsm svg{display:block;width:100%;height:auto;overflow:visible;transform-origin:50% 100%;animation:wsm-sway 5s ease-in-out infinite}
+.wsm{position:fixed;right:-16px;bottom:-34px;width:clamp(84px,17vw,128px);z-index:9998;padding:0;margin:0;
+  cursor:pointer;-webkit-tap-highlight-color:transparent;-webkit-appearance:none;appearance:none;font:inherit}
+.wsm,.wsm:hover,.wsm:active,.wsm:focus{background:none!important;border:0!important;box-shadow:none!important;filter:none!important}
+.wsm:focus:not(:focus-visible){outline:none}
+.wsm:focus-visible{outline:2px solid #6cb8ff;outline-offset:-4px;border-radius:12px}
+.wsm svg{display:block;width:100%;height:auto;overflow:visible;transform-origin:100% 100%;
+  transform:rotate(-12deg);animation:wsm-sway 5s ease-in-out infinite}
 .wsm.hop svg{animation:wsm-hop .6s ease-out}
-.wsm:focus-visible{outline:2px solid #6cb8ff;outline-offset:4px;border-radius:12px}
-.wsm-tip{display:block;position:absolute;right:6px;bottom:100%;margin-bottom:8px;padding:6px 10px;border-radius:12px;
+@media (hover:hover){.wsm{transition:transform .25s ease}.wsm:hover{transform:translate(-8px,-8px)}}
+.wsm-tip{display:block;position:absolute;right:58px;bottom:100%;margin-bottom:8px;padding:6px 10px;border-radius:12px;
   background:#fff;color:#223;font:600 13px/1.2 system-ui,sans-serif;white-space:nowrap;
   box-shadow:0 2px 8px rgba(0,0,0,.25);pointer-events:none;animation:wsm-bob 2s ease-in-out infinite}
-.wsm-tip::after{content:"";position:absolute;right:22px;top:100%;border:6px solid transparent;border-top-color:#fff}
+.wsm-tip::after{content:"";position:absolute;right:26px;top:100%;border:6px solid transparent;border-top-color:#fff}
 .wsm.used .wsm-tip{display:none}
-@keyframes wsm-sway{0%,100%{transform:rotate(-1.5deg)}50%{transform:rotate(1.5deg)}}
-@keyframes wsm-hop{0%{transform:translateY(0) scale(1,1)}30%{transform:translateY(-14px) scale(.96,1.05)}
-  60%{transform:translateY(0) scale(1.05,.94)}100%{transform:translateY(0) scale(1,1)}}
+@keyframes wsm-sway{0%,100%{transform:rotate(-15deg)}50%{transform:rotate(-9deg)}}
+@keyframes wsm-hop{0%{transform:rotate(-15deg) translateY(0) scale(1,1)}
+  30%{transform:rotate(-15deg) translate(-4px,-14px) scale(.96,1.05)}
+  60%{transform:rotate(-15deg) translateY(0) scale(1.05,.94)}100%{transform:rotate(-15deg) translateY(0) scale(1,1)}}
 @keyframes wsm-bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
 @media (prefers-reduced-motion:reduce){.wsm svg,.wsm.hop svg,.wsm-tip{animation:none}}
 `;
 
 const SNOWMAN_SVG = `
-<svg viewBox="0 0 120 170" aria-hidden="true">
-  <ellipse cx="60" cy="160" rx="54" ry="9" fill="#fff" stroke="#c9dcee" stroke-width="1.5"/>
+<svg viewBox="0 0 120 160" aria-hidden="true">
   <g stroke="#6b4423" stroke-width="3" stroke-linecap="round" fill="none">
     <path d="M38 80 L12 64 M20 69 L16 58 M20 69 L10 70"/>
     <path d="M82 80 L108 62 M100 67 L106 56 M100 67 L110 70"/>
