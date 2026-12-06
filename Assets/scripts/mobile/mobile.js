@@ -172,11 +172,162 @@
   }
 
   function focalImg(url, pos, fallback) {
-    pos = pos || {};
-    const clamp = (v, lo, hi, d) => { v = Number(v); return isFinite(v) ? Math.max(lo, Math.min(hi, v)) : d; };
-    const x = clamp(pos.x, 0, 100, 50), y = clamp(pos.y, 0, 100, 50), zoom = clamp(pos.zoom, 100, 400, 100);
-    return `<img alt="" src="${esc(safeSrc(url, fallback))}" style="object-position:${x}% ${y}%;transform:scale(${zoom / 100});transform-origin:${x}% ${y}%">`;
+  pos = pos || {};
+  const clamp = (v, lo, hi, d) => { v = Number(v); return isFinite(v) ? Math.max(lo, Math.min(hi, v)) : d; };
+  const x = clamp(pos.x, 0, 100, 50), y = clamp(pos.y, 0, 100, 50), zoom = clamp(pos.zoom, 100, 400, 100);
+  return `<img alt="" src="${esc(safeSrc(url, fallback))}" style="object-position:${x}% ${y}%;transform:scale(${zoom / 100});transform-origin:${x}% ${y}%;cursor:zoom-in;-webkit-tap-highlight-color:transparent" onclick="event.stopPropagation();openImgViewer(this.src)">`;
+}
+
+let imgViewer = null;
+function openImgViewer(src) {
+  if (imgViewer) return;
+
+  // inject styles once
+  if (!document.getElementById('iv-style')) {
+    const st = document.createElement('style');
+    st.id = 'iv-style';
+    st.textContent = `
+      .img-viewer{position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.94);display:flex;align-items:center;justify-content:center;
+        touch-action:none;overscroll-behavior:none;user-select:none;-webkit-user-select:none;height:100vh;height:100dvh;
+        animation:ivFade .18s ease}
+      .img-viewer .iv-img{max-width:100%;max-height:100%;object-fit:contain;will-change:transform;pointer-events:none;
+        -webkit-touch-callout:none;transform-origin:center center}
+      .img-viewer .iv-close{position:absolute;top:calc(env(safe-area-inset-top,0px) + 12px);right:calc(env(safe-area-inset-right,0px) + 12px);
+        width:44px;height:44px;border-radius:50%;border:0;background:rgba(255,255,255,.16);color:#fff;font-size:28px;line-height:1;
+        display:flex;align-items:center;justify-content:center;z-index:2;-webkit-tap-highlight-color:transparent;
+        backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+      .img-viewer .iv-hint{position:absolute;bottom:calc(env(safe-area-inset-bottom,0px) + 18px);left:0;right:0;text-align:center;
+        color:rgba(255,255,255,.55);font:13px system-ui,sans-serif;pointer-events:none;transition:opacity .4s}
+      @keyframes ivFade{from{opacity:0}to{opacity:1}}`;
+    document.head.appendChild(st);
   }
+
+  const v = document.createElement('div');
+  v.className = 'img-viewer';
+  v.innerHTML = '<button class="iv-close" aria-label="Close">&times;</button><img class="iv-img" alt="" draggable="false"><div class="iv-hint">Pinch or double-tap to zoom</div>';
+  const img = v.querySelector('.iv-img');
+  const closeBtn = v.querySelector('.iv-close');
+  const hint = v.querySelector('.iv-hint');
+  img.src = src;
+  document.body.appendChild(v);
+  imgViewer = v;
+  const prevOverflow = document.body.style.overflow;
+  document.body.style.overflow = 'hidden';
+  setTimeout(() => { hint.style.opacity = 0; }, 1800);
+
+  let s = 1, tx = 0, ty = 0;
+  const MAX = 5;
+  const pts = new Map();
+  let lastDist = 0, lastTap = 0, lastTapX = 0, lastTapY = 0;
+  let startX = 0, startY = 0, startT = 0, travel = 0;
+
+  const apply = (animate) => {
+    img.style.transition = animate ? 'transform .22s ease' : 'none';
+    img.style.transform = `translate(${tx}px,${ty}px) scale(${s})`;
+  };
+  const clampPan = () => {
+    const mx = Math.max(0, (img.clientWidth * s - v.clientWidth) / 2);
+    const my = Math.max(0, (img.clientHeight * s - v.clientHeight) / 2);
+    tx = Math.max(-mx, Math.min(mx, tx));
+    ty = Math.max(-my, Math.min(my, ty));
+  };
+  const zoomAt = (ns, px, py) => {
+    ns = Math.max(1, Math.min(MAX, ns));
+    const r = v.getBoundingClientRect();
+    const cx = px - r.left - r.width / 2, cy = py - r.top - r.height / 2;
+    tx = cx - (cx - tx) * (ns / s);
+    ty = cy - (cy - ty) * (ns / s);
+    s = ns;
+    if (s === 1) { tx = 0; ty = 0; }
+  };
+  const close = () => {
+    document.removeEventListener('keydown', onKey);
+    v.remove();
+    imgViewer = null;
+    document.body.style.overflow = prevOverflow;
+  };
+  const onKey = (e) => { if (e.key === 'Escape') close(); };
+  document.addEventListener('keydown', onKey);
+  closeBtn.addEventListener('click', (e) => { e.stopPropagation(); close(); });
+
+  const dist = () => { const [a, b] = [...pts.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
+  const mid = () => { const [a, b] = [...pts.values()]; return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; };
+
+  v.addEventListener('pointerdown', (e) => {
+    if (e.target === closeBtn) return;
+    v.setPointerCapture(e.pointerId);
+    pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pts.size === 1) { startX = e.clientX; startY = e.clientY; startT = Date.now(); travel = 0; }
+    if (pts.size === 2) { lastDist = dist(); travel = 999; }
+  });
+
+  v.addEventListener('pointermove', (e) => {
+    const p = pts.get(e.pointerId);
+    if (!p) return;
+    const dx = e.clientX - p.x, dy = e.clientY - p.y;
+    p.x = e.clientX; p.y = e.clientY;
+
+    if (pts.size === 2) {
+      const d = dist(), m = mid();
+      if (lastDist) zoomAt(s * (d / lastDist), m.x, m.y);
+      lastDist = d;
+      clampPan();
+      apply(false);
+    } else if (pts.size === 1) {
+      travel += Math.abs(dx) + Math.abs(dy);
+      if (s === 1) {
+        // swipe-down-to-dismiss
+        ty += dy;
+        v.style.background = `rgba(0,0,0,${Math.max(0.3, 0.94 - Math.abs(ty) / 500)})`;
+      } else {
+        tx += dx; ty += dy;
+        clampPan();
+      }
+      apply(false);
+    }
+  });
+
+  const end = (e) => {
+    if (!pts.has(e.pointerId)) return;
+    const wasSingle = pts.size === 1;
+    pts.delete(e.pointerId);
+    lastDist = 0;
+
+    if (pts.size === 1) return; // lifted one finger of a pinch
+
+    if (wasSingle) {
+      const isTap = travel < 10 && Date.now() - startT < 300;
+      if (isTap) {
+        const now = Date.now();
+        if (now - lastTap < 300 && Math.hypot(e.clientX - lastTapX, e.clientY - lastTapY) < 40) {
+          zoomAt(s > 1.05 ? 1 : 2.5, e.clientX, e.clientY);
+          clampPan(); apply(true);
+          lastTap = 0;
+        } else {
+          lastTap = now; lastTapX = e.clientX; lastTapY = e.clientY;
+          if (e.target === v && s === 1) setTimeout(() => { if (lastTap === now) close(); }, 310);
+        }
+      } else if (s === 1) {
+        if (Math.abs(ty) > 120) { close(); return; }
+        ty = 0; v.style.background = ''; apply(true);
+      } else {
+        clampPan(); apply(true);
+      }
+    } else {
+      if (s < 1.05) { s = 1; tx = 0; ty = 0; }
+      clampPan(); apply(true);
+    }
+  };
+  v.addEventListener('pointerup', end);
+  v.addEventListener('pointercancel', end);
+
+  // mouse wheel zoom (handy for desktop testing)
+  v.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    zoomAt(s * (e.deltaY < 0 ? 1.15 : 1 / 1.15), e.clientX, e.clientY);
+    clampPan(); apply(false);
+  }, { passive: false });
+}
 
   function setMsg(el, text, ok) {
     el.textContent = text;
