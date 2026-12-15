@@ -137,7 +137,7 @@
     );
   }
 
-  editor.WKHostFileSystem = Object.freeze({
+  editor.wkHostFileSystem = Object.freeze({
     createDirectoryHandle(handle) {
       return new WKHostDirectoryHandle(handle.id, '', handle.name);
     }
