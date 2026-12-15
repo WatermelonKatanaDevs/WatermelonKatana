@@ -1460,7 +1460,10 @@
 
         function setThumbnail(url) {
           thumbValue = String(url || '');
-          thumbPreview.src = thumbValue || new URL('/images/blank_project.png', WK_HOST_ORIGIN).href;
+          const previewUrl = thumbValue.startsWith('/api/media/')
+            ? new URL(thumbValue, WK_HOST_ORIGIN).href
+            : thumbValue;
+          thumbPreview.src = previewUrl || new URL('/images/blank_project.png', WK_HOST_ORIGIN).href;
           thumbPreview.onerror = () => { thumbPreview.src = new URL('/images/blank_project.png', WK_HOST_ORIGIN).href; };
         }
 
