@@ -13,6 +13,136 @@
 
   if (!EditorHost) throw new Error('WatermelonKatana host bridge is unavailable.');
 
+  // These adapters represent host-owned File System Access handles without
+  // sending the origin-bound native handles into the GitHub Pages frame.
+  class WKHostFileHandle {
+    constructor(sessionId, name, directoryPath = null) {
+      this.sessionId = String(sessionId);
+      this.name = String(name || 'file');
+      this.kind = 'file';
+      this.directoryPath = directoryPath == null ? null : String(directoryPath);
+    }
+    getFile() {
+      return this.directoryPath == null
+        ? EditorHost.readPickedFile(this.sessionId)
+        : EditorHost.readDirectoryFile(this.sessionId, this.directoryPath);
+    }
+    queryPermission(options = {}) {
+      return this.directoryPath == null
+        ? EditorHost.queryPickedFilePermission(this.sessionId, options)
+        : Promise.resolve('granted');
+    }
+    createWritable() {
+      const chunks = [];
+      let closed = false;
+      const save = value => this.directoryPath == null
+        ? EditorHost.writePickedFile(this.sessionId, value)
+        : EditorHost.writeDirectoryFile(this.sessionId, this.directoryPath, value);
+      return {
+        async write(value) {
+          if (closed) throw new Error('This file write stream is already closed.');
+          chunks.push(value);
+        },
+        async close() {
+          if (closed) return;
+          closed = true;
+          await save(new Blob(chunks));
+        },
+        async abort() {
+          closed = true;
+          chunks.length = 0;
+        }
+      };
+    }
+  }
+
+  function appendHostPath(base, name) {
+    const part = String(name || '');
+    if (!part || part === '.' || part === '..' || part.includes('/') || part.includes(String.fromCharCode(92))) {
+      throw new Error('Invalid local workspace entry name.');
+    }
+    return base ? String(base) + '/' + part : part;
+  }
+
+  class WKHostDirectoryHandle {
+    constructor(sessionId, path = '', name = 'Folder') {
+      this.__wkRemoteFileSystemHandleKind = 'directory';
+      this.sessionId = String(sessionId);
+      this.path = String(path || '');
+      this.name = String(name || 'Folder');
+      this.kind = 'directory';
+    }
+    async *values() {
+      const entries = await EditorHost.listDirectory(this.sessionId, this.path);
+      for (const entry of entries || []) {
+        const childPath = appendHostPath(this.path, entry.name);
+        if (entry.kind === 'directory') {
+          yield new WKHostDirectoryHandle(this.sessionId, childPath, entry.name);
+        } else if (entry.kind === 'file') {
+          yield new WKHostFileHandle(this.sessionId, entry.name, childPath);
+        }
+      }
+    }
+    async getDirectoryHandle(name, options = {}) {
+      const path = appendHostPath(this.path, name);
+      await EditorHost.resolveDirectory(this.sessionId, path, !!options.create);
+      return new WKHostDirectoryHandle(this.sessionId, path, name);
+    }
+    async getFileHandle(name) {
+      const path = appendHostPath(this.path, name);
+      return new WKHostFileHandle(this.sessionId, name, path);
+    }
+    removeEntry(name, options = {}) {
+      return EditorHost.removeDirectoryEntry(this.sessionId, this.path, name, options);
+    }
+    queryPermission(options = {}) {
+      return EditorHost.queryDirectoryPermission(this.sessionId, options);
+    }
+    requestPermission(options = {}) {
+      return EditorHost.requestDirectoryPermission(this.sessionId, options);
+    }
+  }
+
+  function installHostFilePicker(name, value) {
+    try {
+      Object.defineProperty(editor, name, {
+        configurable:true,
+        enumerable:false,
+        writable:true,
+        value
+      });
+    } catch (error) {
+      console.error('[WatermelonKatana Editor] Could not install the host ' + name + ' bridge:', error);
+    }
+  }
+
+  const hostPickerSupport = await EditorHost.getFilePickerSupport();
+  if (hostPickerSupport?.showOpenFilePicker) {
+    installHostFilePicker('showOpenFilePicker', options =>
+      EditorHost.showOpenFilePicker(options || {})
+    );
+  }
+  if (hostPickerSupport?.showSaveFilePicker) {
+    installHostFilePicker('showSaveFilePicker', options =>
+      EditorHost.showSaveFilePicker(options || {}).then(handle =>
+        new WKHostFileHandle(handle.id, handle.name)
+      )
+    );
+  }
+  if (hostPickerSupport?.showDirectoryPicker) {
+    installHostFilePicker('showDirectoryPicker', options =>
+      EditorHost.showDirectoryPicker(options || {}).then(handle =>
+        new WKHostDirectoryHandle(handle.id, '', handle.name)
+      )
+    );
+  }
+
+  editor.WKHostFileSystem = Object.freeze({
+    createDirectoryHandle(handle) {
+      return new WKHostDirectoryHandle(handle.id, '', handle.name);
+    }
+  });
+
   // The host executes authenticated requests in its own origin. Only WK API
   // requests are routed through the bridge; Editor/GitHub traffic stays local.
   async function wkHostFetch(input, options = {}) {
