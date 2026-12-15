@@ -1715,7 +1715,16 @@
           }
         });
 
-        reloadButton.addEventListener('click', () => loadProject());
+        reloadButton.addEventListener('click', () => {
+          if (WK_EDITOR_STATE.directProjectId) {
+            loadProject();
+            return;
+          }
+          renderWatermelonKatanaEditor(g).catch(error => {
+            saveStatus.className = 'wk-editor-status wk-editor-error';
+            saveStatus.textContent = error?.message || String(error);
+          });
+        });
 
         setDeploymentPreviewButton.addEventListener('click', async () => {
           if (!loadedProject || setDeploymentPreviewButton.disabled) return;
