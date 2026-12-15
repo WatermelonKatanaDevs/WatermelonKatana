@@ -1105,6 +1105,37 @@
         };
       }
 
+      function resolveWKThumbnailUrl(value) {
+        const fallback = new URL('/images/blank_project.png', WK_HOST_ORIGIN).href;
+        const raw = String(value || '').trim();
+        if (!raw) return fallback;
+        try {
+          const url = new URL(raw, WK_HOST_ORIGIN);
+          if (!['http:', 'https:', 'data:', 'blob:'].includes(url.protocol)) return fallback;
+          return url.href;
+        } catch (_) {
+          return fallback;
+        }
+      }
+
+      function installWKMediaUploadPreviewFix() {
+        if (editor.__wkMediaUploadPreviewFixInstalled) return;
+        const originalSetPreviewLink = editor.setPreviewLink;
+        if (typeof originalSetPreviewLink !== 'function') {
+          throw new Error('WatermelonKatana media preview handler is unavailable.');
+        }
+        editor.setPreviewLink = function(...args) {
+          const result = originalSetPreviewLink.apply(this, args);
+          const link = framedoc.getElementById('link-insert');
+          const preview = framedoc.getElementById('upload-preview');
+          if (link && preview && link.value.trim()) {
+            preview.src = resolveWKThumbnailUrl(link.value);
+          }
+          return result;
+        };
+        editor.__wkMediaUploadPreviewFixInstalled = true;
+      }
+
       async function ensureWKProjectEditorTools() {
         if (editor.__wkProjectEditorToolsPromise) return editor.__wkProjectEditorToolsPromise;
         editor.__wkProjectEditorToolsPromise = (async () => {
@@ -1133,6 +1164,7 @@
           if (typeof editor.getFileUpload !== 'function') {
             throw new Error('WatermelonKatana media uploader is unavailable.');
           }
+          installWKMediaUploadPreviewFix();
         })();
         try {
           await editor.__wkProjectEditorToolsPromise;
@@ -1432,12 +1464,17 @@
           for (const project of projects) {
             const row = framedoc.createElement('div');
             row.className = 'wk-project-row';
-            const thumbnail = escapeHTML(project.thumbnail || new URL('/images/blank_project.png', WK_HOST_ORIGIN).href);
+            const thumbnail = resolveWKThumbnailUrl(project.thumbnail);
             const desc = String(project.content || '').replace(/\s+/g,' ').trim();
             row.innerHTML = `
-              <img class="wk-project-thumb" src="${thumbnail}" alt="">
+              <img class="wk-project-thumb" src="${escapeHTML(thumbnail)}" alt="">
               <div><div class="wk-project-title">${escapeHTML(project.title || 'Untitled project')}</div><div class="wk-project-desc">${escapeHTML(desc ? (desc.length > 140 ? desc.slice(0,137) + '…' : desc) : 'No description')}</div></div>
             `;
+            const thumbnailImage = row.querySelector('.wk-project-thumb');
+            thumbnailImage.addEventListener('error', () => {
+              thumbnailImage.onerror = null;
+              thumbnailImage.src = resolveWKThumbnailUrl('');
+            }, {once:true});
             const action = framedoc.createElement('button');
             action.type = 'button';
             action.className = 'wk-editor-button';
@@ -1590,11 +1627,11 @@
 
         function setThumbnail(url) {
           thumbValue = String(url || '');
-          const previewUrl = thumbValue.startsWith('/api/media/')
-            ? new URL(thumbValue, WK_HOST_ORIGIN).href
-            : thumbValue;
-          thumbPreview.src = previewUrl || new URL('/images/blank_project.png', WK_HOST_ORIGIN).href;
-          thumbPreview.onerror = () => { thumbPreview.src = new URL('/images/blank_project.png', WK_HOST_ORIGIN).href; };
+          thumbPreview.onerror = () => {
+            thumbPreview.onerror = null;
+            thumbPreview.src = resolveWKThumbnailUrl('');
+          };
+          thumbPreview.src = resolveWKThumbnailUrl(thumbValue);
         }
 
         async function loadProject() {
