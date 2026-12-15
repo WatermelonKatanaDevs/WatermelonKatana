@@ -1118,6 +1118,41 @@
         }
       }
 
+      const WK_IMAGE_FILE_PATTERN = /\.(?:avif|bmp|gif|heic|heif|ico|jpe?g|png|svg|tiff?|webp)$/i;
+
+      function getWKDraggedWorkspacePaths(dataTransfer) {
+        if (!dataTransfer) return [];
+        let raw = '';
+        try { raw = dataTransfer.getData('application/x-editor-workspace-files'); } catch (_) {}
+        if (!raw || raw.length > 262144) return [];
+        try {
+          const paths = JSON.parse(raw);
+          if (!Array.isArray(paths) || !paths.length || paths.length > 500) return [];
+          return paths.filter(value => typeof value === 'string' && value.trim()).map(value => value.trim());
+        } catch (_) {
+          return [];
+        }
+      }
+
+      function resolveWKGitHubAssetUrl(path, repo) {
+        const normalizedPath = String(path || '').replace(/\\/g, '/').replace(/^\.\//, '').replace(/^\/+/, '');
+        const segments = normalizedPath.split('/');
+        if (!normalizedPath || segments.some(segment => !segment || segment === '.' || segment === '..')) {
+          throw new Error('The dropped workspace path is not a valid repository-relative path.');
+        }
+        if (!WK_IMAGE_FILE_PATTERN.test(segments[segments.length - 1])) {
+          throw new Error('Drop an image file from the Explorer to use it as the thumbnail.');
+        }
+        if (!repo?.owner || !repo?.repo || !repo?.branch) {
+          throw new Error('The attached GitHub repository or branch could not be identified.');
+        }
+        const owner = encodeURIComponent(String(repo.owner));
+        const repository = encodeURIComponent(String(repo.repo));
+        const branch = encodeURIComponent(String(repo.branch));
+        const assetPath = segments.map(segment => encodeURIComponent(segment)).join('/');
+        return 'https://raw.githubusercontent.com/' + owner + '/' + repository + '/refs/heads/' + branch + '/' + assetPath;
+      }
+
       function installWKMediaUploadPreviewFix() {
         if (editor.__wkMediaUploadPreviewFixInstalled) return;
         const originalSetPreviewLink = editor.setPreviewLink;
@@ -1225,6 +1260,7 @@
             .wk-thumbnail-box { display:flex; align-items:center; gap:12px; }
             .wk-thumbnail-button { appearance:none; border:1px solid #444; background:#181818; color:#ddd; border-radius:0; padding:9px; cursor:pointer; text-align:left; }
             .wk-thumbnail-button:hover { border-color:#666; background:#202020; }
+            .wk-thumbnail-button.is-file-drop-target { outline:2px dashed #3cdfa9; outline-offset:4px; background:#17352b; }
             .wk-thumbnail-button img { display:block; width:130px; height:90px; object-fit:contain; background:#111; border:1px solid #333; border-radius:5px; }
             .wk-readonly { color:#aaa; font-size:13px; line-height:1.5; }
             .wk-checks { display:flex; gap:18px; flex-wrap:wrap; margin-top:16px; }
@@ -1541,7 +1577,7 @@
                   <div class="wk-thumbnail-box">
                     <button type="button" class="wk-thumbnail-button" data-upload-thumbnail><img data-thumbnail-preview src="${WK_HOST_ORIGIN}/images/blank_project.png" alt="Project thumbnail"></button>
                   </div>
-                  <div class="wk-readonly">Use the thumbnail button to insert an uploaded image or a direct image URL.</div>
+                  <div class="wk-readonly">Click to upload or insert an image URL, or drop an image from the Explorer to use its GitHub asset URL.</div>
                 </div>
                 <div class="wk-field"><label for="wk-project-tags">Tags</label><input id="wk-project-tags" type="text" placeholder="comma, separated, tags"></div>
                 <div class="wk-checks">
@@ -1713,6 +1749,53 @@
             saveStatus.className = 'wk-editor-status wk-editor-error';
             saveStatus.textContent = e?.message || String(e);
           }
+        });
+
+        const thumbnailDropTarget = uploadButton;
+        thumbnailDropTarget.title = 'Click to upload a thumbnail, or drop an image from the Explorer to use its GitHub URL.';
+        thumbnailDropTarget.addEventListener('dragenter', event => {
+          if (!Array.from(event.dataTransfer?.types || []).includes('application/x-editor-workspace-files')) return;
+          event.preventDefault();
+          event.stopPropagation();
+          thumbnailDropTarget.classList.add('is-file-drop-target');
+        });
+        thumbnailDropTarget.addEventListener('dragover', event => {
+          if (!Array.from(event.dataTransfer?.types || []).includes('application/x-editor-workspace-files')) return;
+          event.preventDefault();
+          event.stopPropagation();
+          event.dataTransfer.dropEffect = 'copy';
+          thumbnailDropTarget.classList.add('is-file-drop-target');
+        });
+        thumbnailDropTarget.addEventListener('dragleave', event => {
+          if (!thumbnailDropTarget.contains(event.relatedTarget)) {
+            thumbnailDropTarget.classList.remove('is-file-drop-target');
+          }
+        });
+        thumbnailDropTarget.addEventListener('drop', event => {
+          if (!Array.from(event.dataTransfer?.types || []).includes('application/x-editor-workspace-files')) return;
+          event.preventDefault();
+          event.stopPropagation();
+          thumbnailDropTarget.classList.remove('is-file-drop-target');
+          try {
+            const paths = getWKDraggedWorkspacePaths(event.dataTransfer);
+            const imagePaths = paths.filter(filePath => WK_IMAGE_FILE_PATTERN.test(filePath.split(/[\\/]/).pop() || ''));
+            if (!imagePaths.length) {
+              throw new Error('Drop an image file from the Explorer to use it as the thumbnail.');
+            }
+            if (imagePaths.length > 1) {
+              throw new Error('Drop one image at a time to set the thumbnail.');
+            }
+            const assetUrl = resolveWKGitHubAssetUrl(imagePaths[0], repo);
+            setThumbnail(assetUrl);
+            saveStatus.className = 'wk-editor-status wk-editor-success';
+            saveStatus.textContent = 'Using GitHub asset ' + imagePaths[0] + '. Save changes to publish the new thumbnail.';
+          } catch (error) {
+            saveStatus.className = 'wk-editor-status wk-editor-error';
+            saveStatus.textContent = error?.message || String(error);
+          }
+        });
+        thumbnailDropTarget.addEventListener('dragend', () => {
+          thumbnailDropTarget.classList.remove('is-file-drop-target');
         });
 
         reloadButton.addEventListener('click', () => {
