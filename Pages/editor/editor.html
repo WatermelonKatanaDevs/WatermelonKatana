@@ -35,7 +35,211 @@
       window.addEventListener('popstate', sendHostContext);
       window.addEventListener('hashchange', sendHostContext);
 
+      // File System Access handles are origin-bound, so keep the real handles
+      // in this top-level WatermelonKatana page and expose narrow RPC methods.
+      const nativeFileHandleSessions = new Map();
+      let rememberedDirectoryDbPromise = null;
+
+      function getNativeFilePickerSupport() {
+        return {
+          showOpenFilePicker: typeof window.showOpenFilePicker === 'function',
+          showSaveFilePicker: typeof window.showSaveFilePicker === 'function',
+          showDirectoryPicker: typeof window.showDirectoryPicker === 'function'
+        };
+      }
+
+      function registerNativeFileHandle(kind, handle) {
+        const id = crypto.randomUUID();
+        nativeFileHandleSessions.set(id, {kind, handle});
+        return {id, name:String(handle?.name || (kind === 'directory' ? 'Folder' : 'download'))};
+      }
+
+      function requireNativeFileHandle(id, kind) {
+        const session = nativeFileHandleSessions.get(String(id || ''));
+        if (!session || (kind && session.kind !== kind)) {
+          throw new Error('The selected local file or folder is no longer available. Please choose it again.');
+        }
+        return session;
+      }
+
+      function normalizeNativeHandlePath(path) {
+        const parts = String(path || '').replace(/\\/g, '/').split('/').filter(Boolean);
+        if (parts.some(part => part === '.' || part === '..' || /[\\u0000-\\u001f\\u007f]/.test(part))) {
+          throw new Error('Invalid local workspace path.');
+        }
+        return parts;
+      }
+
+      async function resolveNativeDirectory(session, path = '', create = false) {
+        let current = session.handle;
+        for (const part of normalizeNativeHandlePath(path)) {
+          current = await current.getDirectoryHandle(part, create ? {create:true} : {});
+        }
+        return current;
+      }
+
+      async function resolveNativeFile(session, path, create = false) {
+        const parts = normalizeNativeHandlePath(path);
+        const name = parts.pop();
+        if (!name) throw new Error('A local file path is required.');
+        const directory = await resolveNativeDirectory(session, parts.join('/'), create);
+        return await directory.getFileHandle(name, create ? {create:true} : {});
+      }
+
+      async function writeNativeFile(handle, value) {
+        const writable = await handle.createWritable();
+        try {
+          await writable.write(value);
+          await writable.close();
+        } catch (error) {
+          try { await writable.abort?.(); } catch (_) {}
+          throw error;
+        }
+        return true;
+      }
+
+      function openRememberedDirectoryDb() {
+        if (rememberedDirectoryDbPromise) return rememberedDirectoryDbPromise;
+        if (!window.indexedDB) return Promise.resolve(null);
+        rememberedDirectoryDbPromise = new Promise(resolve => {
+          const request = window.indexedDB.open('watermelonkatanas-editor-file-handles', 1);
+          request.onupgradeneeded = () => {
+            const db = request.result;
+            if (!db.objectStoreNames.contains('directories')) db.createObjectStore('directories');
+          };
+          request.onsuccess = () => resolve(request.result);
+          request.onerror = request.onblocked = () => resolve(null);
+        });
+        return rememberedDirectoryDbPromise;
+      }
+
+      async function rememberNativeDirectory(projectId, sessionId) {
+        const session = requireNativeFileHandle(sessionId, 'directory');
+        const db = await openRememberedDirectoryDb();
+        if (!db) return false;
+        return await new Promise(resolve => {
+          try {
+            const transaction = db.transaction('directories', 'readwrite');
+            transaction.objectStore('directories').put(session.handle, String(projectId));
+            transaction.oncomplete = () => resolve(true);
+            transaction.onerror = transaction.onabort = () => resolve(false);
+          } catch (_) {
+            resolve(false);
+          }
+        });
+      }
+
+      async function getRememberedNativeDirectory(projectId) {
+        const db = await openRememberedDirectoryDb();
+        if (!db) return null;
+        const handle = await new Promise(resolve => {
+          try {
+            const request = db.transaction('directories', 'readonly')
+              .objectStore('directories').get(String(projectId));
+            request.onsuccess = () => resolve(request.result || null);
+            request.onerror = () => resolve(null);
+          } catch (_) {
+            resolve(null);
+          }
+        });
+        return handle ? registerNativeFileHandle('directory', handle) : null;
+      }
+
       const host = {
+        getFilePickerSupport() {
+          return getNativeFilePickerSupport();
+        },
+        showOpenFilePicker(options = {}) {
+          if (typeof window.showOpenFilePicker !== 'function') {
+            throw new Error('The browser does not support the native file picker.');
+          }
+          // Return Files, not FileSystemFileHandles: handles cannot cross this
+          // cross-origin boundary, but the user-selected file data can.
+          return window.showOpenFilePicker(options).then(handles =>
+            Promise.all(handles.map(handle => handle.getFile()))
+          );
+        },
+        showSaveFilePicker(options = {}) {
+          if (typeof window.showSaveFilePicker !== 'function') {
+            throw new Error('The browser does not support the native save picker.');
+          }
+          return window.showSaveFilePicker(options).then(handle =>
+            registerNativeFileHandle('file', handle)
+          );
+        },
+        showDirectoryPicker(options = {}) {
+          if (typeof window.showDirectoryPicker !== 'function') {
+            throw new Error('The browser does not support the native folder picker.');
+          }
+          return window.showDirectoryPicker(options).then(handle =>
+            registerNativeFileHandle('directory', handle)
+          );
+        },
+        async readPickedFile(sessionId) {
+          const session = requireNativeFileHandle(sessionId, 'file');
+          return await session.handle.getFile();
+        },
+        async writePickedFile(sessionId, value) {
+          const session = requireNativeFileHandle(sessionId, 'file');
+          return await writeNativeFile(session.handle, value);
+        },
+        async queryPickedFilePermission(sessionId, options = {}) {
+          const session = requireNativeFileHandle(sessionId, 'file');
+          if (typeof session.handle.queryPermission !== 'function') return 'granted';
+          return await session.handle.queryPermission({mode:options.mode || 'readwrite'});
+        },
+        async listDirectory(sessionId, path = '') {
+          const session = requireNativeFileHandle(sessionId, 'directory');
+          const directory = await resolveNativeDirectory(session, path);
+          const entries = [];
+          for await (const entry of directory.values()) {
+            entries.push({name:entry.name, kind:entry.kind});
+          }
+          return entries;
+        },
+        async resolveDirectory(sessionId, path = '', create = false) {
+          const session = requireNativeFileHandle(sessionId, 'directory');
+          await resolveNativeDirectory(session, path, !!create);
+          return true;
+        },
+        async readDirectoryFile(sessionId, path) {
+          const session = requireNativeFileHandle(sessionId, 'directory');
+          const handle = await resolveNativeFile(session, path, false);
+          return await handle.getFile();
+        },
+        async writeDirectoryFile(sessionId, path, value) {
+          const session = requireNativeFileHandle(sessionId, 'directory');
+          const handle = await resolveNativeFile(session, path, true);
+          return await writeNativeFile(handle, value);
+        },
+        async removeDirectoryEntry(sessionId, path, name, options = {}) {
+          const session = requireNativeFileHandle(sessionId, 'directory');
+          const entryName = String(name || '');
+          if (!entryName || entryName.includes('/') || entryName.includes('\\\\') || entryName === '.' || entryName === '..') {
+            throw new Error('Invalid local workspace entry name.');
+          }
+          const directory = await resolveNativeDirectory(session, path);
+          await directory.removeEntry(entryName, options || {});
+          return true;
+        },
+        async queryDirectoryPermission(sessionId, options = {}) {
+          const session = requireNativeFileHandle(sessionId, 'directory');
+          if (typeof session.handle.queryPermission !== 'function') return 'granted';
+          return await session.handle.queryPermission({mode:options.mode || 'readwrite'});
+        },
+        async requestDirectoryPermission(sessionId, options = {}) {
+          const session = requireNativeFileHandle(sessionId, 'directory');
+          if (typeof session.handle.requestPermission !== 'function') {
+            return await this.queryDirectoryPermission(sessionId, options);
+          }
+          return await session.handle.requestPermission({mode:options.mode || 'readwrite'});
+        },
+        async rememberDirectoryHandle(projectId, sessionId) {
+          return await rememberNativeDirectory(projectId, sessionId);
+        },
+        async getRememberedDirectoryHandle(projectId) {
+          return await getRememberedNativeDirectory(projectId);
+        },
         async getAuth() {
           if (typeof window.getAuth !== 'function') return null;
           return await window.getAuth();
