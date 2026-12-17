@@ -694,7 +694,8 @@ function rewriteGameLabProjectAssetReferences(projectCode, projectId, assetPaths
           animationData[key] = exportableAnimation;
         }
 
-        return 'window._ANIMATION_DATA_ = ' + inlineJson(animationData) + ';';
+        const formattedAnimationJson = JSON.stringify(animationData, null, 2).replace(/</g, '\\u003c');
+        return 'window._ANIMATION_DATA_ = ' + formattedAnimationJson + ';';
       }
 
       function createGameLabHtml(projectId, projectName) {
