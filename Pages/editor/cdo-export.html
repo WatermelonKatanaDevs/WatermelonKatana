@@ -941,7 +941,7 @@ function rewriteGameLabProjectAssetReferences(projectCode, projectId, assetPaths
       window._FCONFIG_ = Object.assign(window._FCONFIG_, config);
     }
     _FCONFIG_.url = (function() {
-      var url = "https://studio.code.org/projects/gamelab/" + ${safeId};
+      var url = "https://studio.code.org/projects/gamelab/" + _FCONFIG_.channel;
       var params = location.search;
       if (params.startsWith("?u=")) params = params.slice(3);
       var parameterPattern = /[?&]([^&=]+)(?:[&=])([^&=]+)/gim;
@@ -952,12 +952,12 @@ function rewriteGameLabProjectAssetReferences(projectCode, projectId, assetPaths
       }
       return url;
     })();
-    _FCONFIG_.pathname = "projects/gamelab/" + ${safeId};
+    _FCONFIG_.pathname = "projects/gamelab/" + _FCONFIG_.channel;
   <\/script>
   <script src="./runner/gamelab-api.js"><\/script>
   <script src="./animations.js"><\/script>
   <script src="./runner/code-runner.js"><\/script>
-  <script src="https://studio.code.org/projects/gamelab/${encodedProjectId}/export_config?script_call=setExportConfig"><\/script>
+  <script src="https://studio.code.org/projects/gamelab/\${id}/export_config?script_call=setExportConfig"><\/script>
   <style>
     body.expo { background-color: black; }
     #sketch.expo.no-controls { top: 82px; }
