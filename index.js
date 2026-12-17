@@ -336,7 +336,11 @@ app.get("/editor/project/:id", checkAuth, async (req, res) => {
       ) {
         return res.status(400).send("This Code.org project has an invalid project URL.");
       }
-      return res.redirect("/editor/cdo-export?url=" + encodeURIComponent(codeOrgUrl));
+      const exportParams = new URLSearchParams({
+        url: codeOrgUrl,
+        project: String(project._id)
+      });
+      return res.redirect("/editor/cdo-export?" + exportParams.toString());
     }
     if (!project.editorProject || !project.editorRepository) return res.status(404).sendFile(cldir + "/404.html");
     const deployment = project.editorDeployment || {};
