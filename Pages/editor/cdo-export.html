@@ -846,8 +846,26 @@ function rewriteGameLabProjectAssetReferences(projectCode, projectId, assetPaths
           };
         }
 
-        const formattedAnimationJson = JSON.stringify(animationData, null, 2).replace(/</g, '\\u003c');
-        return 'window._ANIMATION_DATA_ = ' + formattedAnimationJson + ';';
+        const animationEntries = Object.entries(animationData).map(([name, animation]) => {
+          const frameSize = '{ x: ' + JSON.stringify(animation.frameSize.x) +
+            ', y: ' + JSON.stringify(animation.frameSize.y) + ' }';
+          const frameLayout = '{ x: ' + JSON.stringify(animation.frameLayout.x) +
+            ', y: ' + JSON.stringify(animation.frameLayout.y) + ' }';
+          const properties = [
+            '    frameSize: ' + frameSize,
+            '    frameCount: ' + JSON.stringify(animation.frameCount),
+            '    frameLayout: ' + frameLayout,
+            '    looping: ' + JSON.stringify(animation.looping)
+          ];
+          if (animation.delay !== undefined) {
+            properties.push('    delay: ' + JSON.stringify(animation.delay));
+          }
+          return '  ' + JSON.stringify(name) + ': {\n' +
+            properties.join(',\n') + '\n  }';
+        });
+        const formattedAnimationScript = 'window._ANIMATION_DATA_ = {\n' +
+          animationEntries.join(',\n') + '\n};';
+        return formattedAnimationScript.replace(/</g, '\\u003c');
       }
 
       function createGameLabHtml(projectId, projectName) {
