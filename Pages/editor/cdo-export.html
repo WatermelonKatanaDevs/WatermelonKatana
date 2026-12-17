@@ -142,26 +142,26 @@
       const SOUND_LIBRARY_REFERENCE_PATTERN = new RegExp('\\bsound://[-A-Z0-9+&@#/%?=~_|!:,.;]*[-A-Z0-9+&@#/%=~_|]', 'gi');
       const CODE_ORG_BASE = 'https://studio.code.org';
       const FONT_AWESOME_EXPORTER_PATH = 'cdo-expo/ale.js';
+      const APP_LAB_API_PART_COUNT = 32;
       const APP_LAB_RUNTIME_FILES = [
-        'dependencies/applab/applab-api.js',
-        'dependencies/applab/CSS/applab.css',
-        'dependencies/applab/CSS/style.css',
-        'dependencies/applab/assets/blockly/media/applab/brighter.png',
-        'dependencies/applab/assets/blockly/media/applab/darker.png',
-        'dependencies/applab/assets/blockly/media/applab/icons.png',
-        'dependencies/applab/assets/blockly/media/applab/placeholder_canvas.png',
-        'dependencies/applab/assets/blockly/media/applab/placeholder_chart.png',
-        'dependencies/applab/assets/blockly/media/applab/placeholder_img.png',
-        'dependencies/applab/assets/blockly/media/applab/spinner-big.gif',
-        'dependencies/applab/assets/blockly/media/common_images/gutterError.png',
-        'dependencies/applab/assets/blockly/media/common_images/gutterPause.png',
-        'dependencies/applab/assets/blockly/media/common_images/gutterWarn.png',
-        'dependencies/applab/assets/blockly/media/common_images/phone_wireframe.png',
-        'dependencies/applab/assets/blockly/media/common_images/shared-sprites-26x26.png',
-        'dependencies/applab/fa-brands-400.woff2',
-        'dependencies/applab/fa-regular-400.woff2',
-        'dependencies/applab/fa-solid-900.woff2',
-        'dependencies/applab/fa-v4compatibility.woff2'
+        'CSS/applab.css',
+        'CSS/style.css',
+        'assets/blockly/media/applab/brighter.png',
+        'assets/blockly/media/applab/darker.png',
+        'assets/blockly/media/applab/icons.png',
+        'assets/blockly/media/applab/placeholder_canvas.png',
+        'assets/blockly/media/applab/placeholder_chart.png',
+        'assets/blockly/media/applab/placeholder_img.png',
+        'assets/blockly/media/applab/spinner-big.gif',
+        'assets/blockly/media/common_images/gutterError.png',
+        'assets/blockly/media/common_images/gutterPause.png',
+        'assets/blockly/media/common_images/gutterWarn.png',
+        'assets/blockly/media/common_images/phone_wireframe.png',
+        'assets/blockly/media/common_images/shared-sprites-26x26.png',
+        'fa-brands-400.woff2',
+        'fa-regular-400.woff2',
+        'fa-solid-900.woff2',
+        'fa-v4compatibility.woff2'
       ];
       const CRC32_TABLE = (() => {
         const table = new Uint32Array(256);
@@ -561,6 +561,55 @@
         throw new Error(
           'Could not fetch ' + description + '. ' + errors.join(' | ')
         );
+      }
+
+      async function fetchAppLabRuntimeFiles(files) {
+        const apiPartPaths = Array.from({length:APP_LAB_API_PART_COUNT}, (_, index) =>
+          'applab/runtime/applab-api.part-' + String(index).padStart(2, '0') + '.js'
+        );
+        const [apiParts, runtimeAssets] = await Promise.all([
+          Promise.all(apiPartPaths.map((runtimePath, index) =>
+            fetchFirstAvailableText(
+              [CDO_EXPORTER_RAW_BASE + runtimePath],
+              'the GitHub App Lab runtime bundle part ' + (index + 1) + ' of ' + APP_LAB_API_PART_COUNT
+            )
+          )),
+          Promise.all(APP_LAB_RUNTIME_FILES.map(async relativePath => ({
+            relativePath,
+            data: await fetchBinary(CDO_EXPORTER_RAW_BASE + 'applab/' + relativePath)
+          })))
+        ]);
+
+        const apiSource = apiParts.join('');
+        if (!apiSource.includes('window.APP_OPTIONS') || !apiSource.includes('window.Applab')) {
+          throw new Error('The assembled App Lab runtime bundle is incomplete or invalid.');
+        }
+
+        const loaded = [{
+          name:'turbowarp/applab/applab-api.js',
+          data:new TextEncoder().encode(rewriteTurboWarpRuntimeText(apiSource))
+        }];
+
+        for (const runtimeAsset of runtimeAssets) {
+          let data = runtimeAsset.data;
+          if (runtimeAsset.relativePath === 'CSS/applab.css' ||
+              runtimeAsset.relativePath === 'CSS/style.css') {
+            data = new TextEncoder().encode(rewriteAppLabCss(new TextDecoder().decode(data)));
+          }
+          loaded.push({
+            name:'turbowarp/applab/' + runtimeAsset.relativePath,
+            data
+          });
+        }
+
+        for (const runtimeFile of loaded) {
+          if (files.some(file => file.name === runtimeFile.name)) {
+            throw new Error('Duplicate App Lab runtime file: ' + runtimeFile.name);
+          }
+        }
+
+        files.push(...loaded);
+        return loaded;
       }
 
       async function fetchGameLabRuntimeFiles(files) {
