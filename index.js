@@ -319,7 +319,21 @@ app.get("/editor/project/:id", checkAuth, async (req, res) => {
     if (project.mature && !owner && !viewer?.mature) return sendEditorForbidden(res);
     if (project.platform === "cdo") {
       const codeOrgUrl = String(project.link || "").trim();
-      if (!/^https?:\\/\\/studio\\.code\\.org\\/projects\\/(?:applab|gamelab)\\/[^/?#]+(?:[?#].*)?$/i.test(codeOrgUrl)) {
+      let parsedCodeOrgUrl;
+      try {
+        parsedCodeOrgUrl = new URL(codeOrgUrl);
+      } catch (error) {
+        return res.status(400).send("This Code.org project has an invalid project URL.");
+      }
+      const codeOrgPath = parsedCodeOrgUrl.pathname.split("/").filter(Boolean);
+      if (
+        !["http:", "https:"].includes(parsedCodeOrgUrl.protocol) ||
+        parsedCodeOrgUrl.hostname !== "studio.code.org" ||
+        codeOrgPath.length !== 3 ||
+        codeOrgPath[0] !== "projects" ||
+        !["applab", "gamelab"].includes(codeOrgPath[1]) ||
+        !codeOrgPath[2]
+      ) {
         return res.status(400).send("This Code.org project has an invalid project URL.");
       }
       return res.redirect("/editor/cdo-export?url=" + encodeURIComponent(codeOrgUrl));
