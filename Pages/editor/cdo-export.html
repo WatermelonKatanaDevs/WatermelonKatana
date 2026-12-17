@@ -104,7 +104,39 @@
         autoClear: true,
         usePeerServer: false,
         peerLayer: 'peer',
-        saveEnvironmentVariables: false
+        saveEnvironmentVariables: false,
+        startupLayout: {
+          workbench: {
+            version: 1,
+            root: {
+              type: 'split',
+              dir: 'horizontal',
+              ratio: 0.5,
+              a: {
+                type: 'group',
+                tabs: [{kind: 'file', path: 'code.js', view: null}],
+                active: 0
+              },
+              b: {
+                type: 'split',
+                dir: 'vertical',
+                ratio: 2 / 3,
+                a: {
+                  type: 'group',
+                  tabs: [{kind: 'builtin', builtin: 'browser'}],
+                  active: 0
+                },
+                b: {
+                  type: 'group',
+                  tabs: [{kind: 'builtin', builtin: 'terminal'}],
+                  active: 0
+                }
+              }
+            }
+          },
+          sidebar: 'explorer',
+          activeActivity: 'activityExplorer'
+        }
       }, null, 2);
       const SOUND_LIBRARY_REFERENCE_PATTERN = new RegExp('\\bsound://[-A-Z0-9+&@#/%?=~_|!:,.;]*[-A-Z0-9+&@#/%=~_|]', 'gi');
       const CODE_ORG_BASE = 'https://studio.code.org';
