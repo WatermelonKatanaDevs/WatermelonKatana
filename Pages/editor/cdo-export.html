@@ -322,16 +322,43 @@
         return new Blob([...localChunks, ...centralChunks, endRecord], { type: 'application/zip' });
       }
 
+      function adaptStorageRuntime(source, path) {
+        const storageBuilders = {
+          'dependencies/applab/applab-api.js': {
+            original: 'function p(e){return"/datablock_storage/".concat(_, "/")+e}',
+            replacement: 'function p(e){var storageId=(window.WatermelonKatanaStorage&&window.WatermelonKatanaStorage.project)||_;return"/datablock_storage/".concat(storageId,"/")+e}'
+          },
+          'dependencies/gamelab/gamelab-api.js': {
+            original: 'function f(t){return"/datablock_storage/".concat(l,"/")+t}',
+            replacement: 'function f(t){var storageId=(window.WatermelonKatanaStorage&&window.WatermelonKatanaStorage.project)||l;return"/datablock_storage/".concat(storageId,"/")+t}'
+          }
+        };
+        const builder = storageBuilders[path];
+        if (!builder) return source;
+        if (!source.includes(builder.original)) {
+          throw new Error('TurboWarp storage URL builder changed in ' + path + '; refusing to package a runtime that would use the wrong database ID.');
+        }
+        return source.replace(builder.original, builder.replacement);
+      }
+
       async function fetchTurboWarpFile(path, binary = true) {
         const url = TURBOWARP_RAW_BASE + path;
         return binary ? fetchBinary(url) : fetchText(url);
       }
 
       async function addTurboWarpFiles(files, paths, destinationRoot) {
-        const loaded = await Promise.all(paths.map(async path => ({
-          name: destinationRoot + path.replace(/^dependencies\/(?:applab|gamelab)\//, ''),
-          data: await fetchTurboWarpFile(path, true)
-        })));
+        const loaded = await Promise.all(paths.map(async path => {
+          const isStorageRuntime = path === 'dependencies/applab/applab-api.js' ||
+            path === 'dependencies/gamelab/gamelab-api.js';
+          let data = await fetchTurboWarpFile(path, !isStorageRuntime);
+          if (isStorageRuntime) {
+            data = new TextEncoder().encode(adaptStorageRuntime(data, path));
+          }
+          return {
+            name: destinationRoot + path.replace(/^dependencies\/(?:applab|gamelab)\//, ''),
+            data
+          };
+        }));
         files.push(...loaded);
         return loaded;
       }
@@ -429,7 +456,8 @@
         const title = escapeHtml(projectName || 'Code.org App Lab project');
         const injectScript = [
           'window.inject = function() {',
-          '  var projectId = ' + safeId + ';',
+          '  var sourceProjectId = ' + safeId + ';',
+          '  var projectId = (window.WatermelonKatanaStorage && window.WatermelonKatanaStorage.project) || sourceProjectId;',
           '  var api = function(endpoint, method, data) {',
           '    var request = new XMLHttpRequest();',
           '    var query = data && method === "GET" ? "?" + new URLSearchParams(data) : "";',
