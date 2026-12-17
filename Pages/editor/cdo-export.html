@@ -661,7 +661,27 @@
         ].join('\n');
       }
 
-      function createGameLabAnimationsScript(animationList) {
+function rewriteGameLabProjectAssetReferences(projectCode, projectId, assetPaths) {
+        let rewrittenCode = projectCode;
+
+        for (const [filename, archivePath] of assetPaths) {
+          const assetUrl = CODE_ORG_BASE + '/v3/assets/' +
+            encodeURIComponent(projectId) + '/' + encodeURIComponent(filename);
+          const searchValues = new Set([filename, assetUrl]);
+
+          for (const searchValue of searchValues) {
+            const quotedAssetPattern = new RegExp('(["\\'])' + escapeRegex(searchValue) + '\\1', 'g');
+            rewrittenCode = rewrittenCode.replace(
+              quotedAssetPattern,
+              (match, quote) => quote + archivePath + quote
+            );
+          }
+        }
+
+        return rewrittenCode;
+      }
+
+            function createGameLabAnimationsScript(animationList) {
         const animationData = {};
         for (const key of animationList.orderedKeys) {
           const animation = animationList.propsByKey[key];
@@ -828,7 +848,11 @@
             }
           }
 
-          const projectCode = wrapLibraries(runtimeProjectJson);
+          const projectCode = rewriteGameLabProjectAssetReferences(
+            wrapLibraries(runtimeProjectJson),
+            projectId,
+            projectAssetPaths
+          );
           const soundAssetPaths = await fetchGameLabSoundAssets(
             projectCode,
             files,
