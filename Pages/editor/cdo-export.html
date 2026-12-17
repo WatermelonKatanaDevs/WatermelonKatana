@@ -498,35 +498,75 @@
         return loaded;
       }
 
-      async function ensureGameLabRuntimeFiles(files, runtimeFiles) {
-        const requiredFiles = [
-          { path: 'runner/gamelab-api.js', minimumSize: 100000 },
-          { path: 'runner/gamelab.css', minimumSize: 1000 },
-          { path: 'runner/p5.js', minimumSize: 1000000 },
-          { path: 'runner/p5.play.js', minimumSize: 100000 }
-        ];
-
-        for (const requiredFile of requiredFiles) {
-          let file = runtimeFiles.find(item => item.name === requiredFile.path);
-          if (!file && requiredFile.path === 'runner/p5.js') {
-            const data = await fetchTurboWarpFile('dependencies/gamelab/p5.js', true);
-            file = { name: requiredFile.path, data };
-            files.push(file);
-            runtimeFiles.push(file);
-          }
-
-          if (!file) {
-            throw new Error('The Game Lab runtime is incomplete: missing ' + requiredFile.path + '.');
-          }
-
-          const size = file.data?.byteLength ?? file.data?.length ?? 0;
-          if (size < requiredFile.minimumSize) {
-            throw new Error(
-              'The Game Lab runtime file ' + requiredFile.path +
-              ' is unexpectedly small (' + size + ' bytes); refusing to export an incomplete project.'
-            );
+      async function fetchFirstAvailableText(urls, description) {
+        const errors = [];
+        for (const url of urls) {
+          try {
+            const contents = await fetchText(url);
+            if (!contents.trim() || /^\s*<!doctype html/i.test(contents) || /^\s*<html/i.test(contents)) {
+              throw new Error('The server returned an empty file or an HTML response.');
+            }
+            return contents;
+          } catch (error) {
+            errors.push(url + ': ' + (error?.message || String(error)));
           }
         }
+
+        throw new Error(
+          'Could not fetch the Code.org ' + description + '. ' + errors.join(' | ')
+        );
+      }
+
+      async function fetchGameLabRuntimeFiles(files) {
+        const cacheBust = '?__cb__=' + String(Math.random()).slice(2);
+        const runtimeBase = CODE_ORG_BASE + '/blockly';
+
+        const [webpackRuntime, gameLabApi, css, p5, p5Play] = await Promise.all([
+          fetchFirstAvailableText([
+            runtimeBase + '/js/webpack-runtime.min.js' + cacheBust,
+            runtimeBase + '/js/webpack-runtime.js' + cacheBust
+          ], 'webpack runtime'),
+          fetchFirstAvailableText([
+            runtimeBase + '/js/gamelab-api.min.js' + cacheBust,
+            runtimeBase + '/js/gamelab-api.js' + cacheBust
+          ], 'Game Lab API'),
+          fetchFirstAvailableText([runtimeBase + '/css/gamelab.css' + cacheBust], 'Game Lab stylesheet'),
+          fetchFirstAvailableText([runtimeBase + '/js/p5play/p5.js' + cacheBust], 'Game Lab p5 runtime'),
+          fetchFirstAvailableText([runtimeBase + '/js/p5play/p5.play.js' + cacheBust], 'Game Lab p5.play runtime')
+        ]);
+
+        const loaded = [
+          { name: 'runner/gamelab-api.js', data: new TextEncoder().encode(webpackRuntime + '\\n' + gameLabApi) },
+          { name: 'runner/gamelab.css', data: new TextEncoder().encode(css) },
+          { name: 'runner/p5.js', data: new TextEncoder().encode(p5) },
+          { name: 'runner/p5.play.js', data: new TextEncoder().encode(p5Play) }
+        ];
+        const minimumSizes = {
+          'runner/gamelab-api.js': 100000,
+          'runner/gamelab.css': 1000,
+          'runner/p5.js': 1000000,
+          'runner/p5.play.js': 100000
+        };
+
+        for (const runtimeFile of loaded) {
+          const minimumSize = minimumSizes[runtimeFile.name];
+          if (runtimeFile.data.length < minimumSize) {
+            throw new Error(
+              'The Code.org runtime file ' + runtimeFile.name + ' is unexpectedly small (' +
+              runtimeFile.data.length + ' bytes); refusing to export an incomplete project.'
+            );
+          }
+          if (files.some(file => file.name === runtimeFile.name)) {
+            throw new Error('Duplicate Game Lab runtime file: ' + runtimeFile.name);
+          }
+        }
+
+        files.push(...loaded);
+        return loaded;
+      }
+
+      function updateGameLabRuntimeStatus() {
+        // Kept as a separate callback target so this helper remains easy to extend.
       }
 
       async function fetchExportConfig(projectType, projectId) {
@@ -985,21 +1025,8 @@ function rewriteGameLabProjectAssetReferences(projectCode, projectId, assetPaths
             { name: 'runner/code-runner.js', data: codeRunner }
           );
 
-          const runtimeFiles = await addTurboWarpFiles(files, GAME_LAB_RUNTIME_FILES, 'runner/');
-          await ensureGameLabRuntimeFiles(files, runtimeFiles);
-          const cssFile = runtimeFiles.find(file => file.name === 'runner/gamelab.css');
-          if (cssFile) {
-            const cssText = new TextDecoder().decode(cssFile.data)
-              .replace(/url\((["']?)\/blockly\/media\/gamelab\/icons\.png\1\)/g, 'url("../assets/gamelab-icons.png")')
-              .replace(/url\((["']?)\/media\/gamelab\/icons\.png\1\)/g, 'url("../assets/gamelab-icons.png")');
-            cssFile.data = new TextEncoder().encode(cssText);
-          }
-
-          updateStatus('Fetching Game Lab Blockly icon sprite…');
-          files.push({
-            name: 'assets/gamelab-icons.png',
-            data: await fetchBinary(CODE_ORG_BASE + '/blockly/media/gamelab/icons.png')
-          });
+          updateStatus('Fetching the official Code.org Game Lab runtime…');
+          await fetchGameLabRuntimeFiles(files);
 
           updateStatus('Fetching Game Lab animation assets…');
           const animationList = runtimeProjectJson.animations || { orderedKeys: [], propsByKey: {} };
