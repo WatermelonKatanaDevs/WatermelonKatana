@@ -1024,7 +1024,7 @@ function rewriteGameLabProjectAssetReferences(projectCode, projectId, assetPaths
               files.push({name:animationFile.archivePath, data:animationFile.data});
               updateStatus('Creating Piskel companion for animation: ' + animation.name);
               files.push({
-                name: 'animations/' + animation.name + '.piskel',
+                name: 'animations/' + animation.name + '.png.piskel',
                 data: await createGameLabPiskelFile(animation, animationFile.data)
               });
             }
