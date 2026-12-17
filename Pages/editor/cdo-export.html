@@ -93,6 +93,19 @@
 
       const TURBOWARP_RAW_BASE = 'https://raw.githubusercontent.com/WatermelonKatanaDevs/TurboWarp/main/';
       const CDO_EXPORTER_RAW_BASE = 'https://raw.githubusercontent.com/WatermelonKatanaDevs/cdo-exporter/main/';
+      const EDITOR_CONFIG = JSON.stringify({
+        serverType: 'node',
+        domain: 'http://localhost:3000/',
+        path: '/',
+        rootfolder: '/',
+        runfile: '/index.html',
+        nodeCommand: 'node index.js',
+        cwd: '/',
+        autoClear: true,
+        usePeerServer: false,
+        peerLayer: 'peer',
+        saveEnvironmentVariables: false
+      }, null, 2);
       const SOUND_LIBRARY_REFERENCE_PATTERN = new RegExp('\\bsound://[-A-Z0-9+&@#/%?=~_|!:,.;]*[-A-Z0-9+&@#/%=~_|]', 'gi');
       const CODE_ORG_BASE = 'https://studio.code.org';
       const FONT_AWESOME_EXPORTER_PATH = 'cdo-expo/ale.js';
@@ -981,6 +994,17 @@ function rewriteGameLabProjectAssetReferences(projectCode, projectId, assetPaths
           { name: 'code.org/main.json', data: inlineJson(originalProjectJson) },
           { name: 'code.org/channel.json', data: inlineJson(channel) }
         ];
+
+        updateStatus('Fetching the Node.js project server…');
+        const nodeServer = await fetchFirstAvailableText(
+          [CDO_EXPORTER_RAW_BASE + 'index.js'],
+          'the GitHub Code.org project Node.js server'
+        );
+        files.push(
+          { name: 'index.js', data: nodeServer },
+          { name: '.editor/config.json', data: EDITOR_CONFIG }
+        );
+
         const projectAssetPaths = await fetchProjectAssets(projectId, files, updateStatus);
         rewriteProjectAssetReferences(runtimeProjectJson, projectId, projectAssetPaths);
         updateStatus('Fetching ' + (projectType === 'applab' ? 'App Lab' : 'Game Lab') + ' runtime files…');
