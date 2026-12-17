@@ -40,6 +40,10 @@
     (() => {
       const params = new URLSearchParams(location.search);
       const projectInput = params.get('id') || params.get('url');
+      const associatedProjectId = params.get('project');
+      const editorReturnPath = associatedProjectId && /^[\\w-]{1,64}$/.test(associatedProjectId)
+        ? '/editor/project/' + encodeURIComponent(associatedProjectId) + '/'
+        : '/editor';
       const formPanel = document.getElementById('formPanel');
       const input = document.getElementById('projectUrl');
       const errorPanel = document.getElementById('error');
@@ -1153,6 +1157,7 @@ function rewriteGameLabProjectAssetReferences(projectCode, projectId, assetPaths
             if (event.data.ok) {
               statusPanel.textContent = 'Project imported into the Editor.';
               statusPanel.hidden = true;
+              window.history.pushState("", {}, editorReturnPath);
             } else {
               showForm('The Editor opened, but the ZIP could not be imported: ' +
                 String(event.data.error || 'Unknown error'), rawInput);
