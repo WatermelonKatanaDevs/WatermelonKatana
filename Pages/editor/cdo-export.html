@@ -724,8 +724,8 @@
           const cssFile = runtimeFiles.find(file => file.name === 'runner/gamelab.css');
           if (cssFile) {
             const cssText = new TextDecoder().decode(cssFile.data)
+              .replace(/url\((["']?)\/blockly\/media\/gamelab\/icons\.png\1\)/g, 'url("../assets/gamelab-icons.png")')
               .replace(/url\((["']?)\/media\/gamelab\/icons\.png\1\)/g, 'url("../assets/gamelab-icons.png")');
-              .replace(/url\\((["']?)\\/media\\/gamelab\\/icons\\.png\\1\\)/g, 'url("../assets/gamelab-icons.png")');
             cssFile.data = new TextEncoder().encode(cssText);
           }
 
