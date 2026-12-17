@@ -60,7 +60,7 @@
           throw new Error('Enter a Code.org project URL or project ID.');
         }
 
-        if (/^[\\w-]{1,64}$/.test(inputValue)) {
+        if (/^[\w-]{1,64}$/.test(inputValue)) {
           return inputValue;
         }
 
@@ -76,7 +76,7 @@
           throw new Error('The URL must point to code.org or one of its subdomains.');
         }
 
-        const match = url.pathname.match(/\\/projects\\/[^/]+\\/([\\w-]{1,64})(?:\\/|$)/);
+        const match = url.pathname.match(/\/projects\/[^/]+\/([\w-]{1,64})(?:\/|$)/);
         if (!match) {
           throw new Error('The URL must contain a Code.org project path in the form /projects/{type}/{projectId}.');
         }
