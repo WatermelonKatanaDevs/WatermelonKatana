@@ -26,10 +26,10 @@
 <body>
   <main id="formPanel">
     <h1>Open a Code.org project</h1>
-    <p>Enter a Code.org project URL to pass it into the Editor as a temporary export file.</p>
+    <p>Enter a Code.org project URL or project ID to pass it into the Editor as a temporary export file.</p>
     <form action="/editor/cdo-export" method="get">
-      <label for="projectUrl">Code.org project URL</label>
-      <input id="projectUrl" name="url" type="url" placeholder="https://studio.code.org/projects/applab/..." autocomplete="url" required>
+      <label for="projectUrl">Code.org project URL or ID</label>
+      <input id="projectUrl" name="url" type="text" placeholder="https://studio.code.org/projects/applab/... or project ID" autocomplete="off" autocapitalize="off" spellcheck="false" required>
       <button type="submit">Open in Editor</button>
       <div id="error" role="alert"></div>
     </form>
@@ -39,7 +39,7 @@
   <script>
     (() => {
       const params = new URLSearchParams(location.search);
-      const projectUrl = params.get('url');
+      const projectInput = params.get('id') || params.get('url');
       const formPanel = document.getElementById('formPanel');
       const input = document.getElementById('projectUrl');
       const errorPanel = document.getElementById('error');
@@ -54,18 +54,34 @@
         errorPanel.textContent = message || '';
       }
 
-      function validateProjectUrl(value) {
+      function normalizeProjectId(value) {
+        const inputValue = String(value || '').trim();
+        if (!inputValue) {
+          throw new Error('Enter a Code.org project URL or project ID.');
+        }
+
+        if (/^[\\w-]{1,64}$/.test(inputValue)) {
+          return inputValue;
+        }
+
         let url;
         try {
-          url = new URL(value);
+          url = new URL(inputValue);
         } catch (_) {
-          throw new Error('Enter a valid Code.org project URL.');
+          throw new Error('Enter a valid Code.org project URL or project ID.');
         }
+
         if (!['https:', 'http:'].includes(url.protocol) ||
             !(url.hostname === 'code.org' || url.hostname.endsWith('.code.org'))) {
           throw new Error('The URL must point to code.org or one of its subdomains.');
         }
-        return value;
+
+        const match = url.pathname.match(/\\/projects\\/[^/]+\\/([\\w-]{1,64})(?:\\/|$)/);
+        if (!match) {
+          throw new Error('The URL must contain a Code.org project path in the form /projects/{type}/{projectId}.');
+        }
+
+        return match[1];
       }
 
       function crc32(bytes) {
@@ -137,12 +153,12 @@
         });
       }
 
-      async function startImport(rawUrl) {
-        let validatedUrl;
+      async function startImport(rawInput) {
+        let projectId;
         try {
-          validatedUrl = validateProjectUrl(rawUrl);
+          projectId = normalizeProjectId(rawInput);
         } catch (error) {
-          showForm(error.message, rawUrl);
+          showForm(error.message, rawInput);
           return;
         }
 
@@ -151,7 +167,7 @@
         editorFrame.hidden = true;
 
         try {
-          const archive = createZip('code.org-url.txt', validatedUrl);
+          const archive = createZip('code.org-project-id.txt', projectId);
           window.addEventListener('message', event => {
             if (event.source !== editorFrame.contentWindow || event.origin !== location.origin) return;
             if (event.data?.type !== 'wk-cdo-import-result') return;
@@ -172,12 +188,12 @@
           editorFrame.hidden = false;
           editorFrame.src = '/editor';
         } catch (error) {
-          showForm(error?.message || String(error), rawUrl);
+          showForm(error?.message || String(error), rawInput);
         }
       }
 
-      if (projectUrl) {
-        void startImport(projectUrl);
+      if (projectInput) {
+        void startImport(projectInput);
       } else {
         showForm('');
       }
