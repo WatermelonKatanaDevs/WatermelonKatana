@@ -20,8 +20,8 @@ window.preload = async function () {
     var compactProps = animations[name];
     var props = {
       name: name,
-      frameSize: compactProps.size,
-      frameCount: compactProps.frameLayout.x * compactProps.frameLayout.y,
+      frameSize: compactProps.frameSize,
+      frameCount: compactProps.frameCount,
       looping: compactProps.looping,
       frameDelay: compactProps.delay,
       rootRelativePath: 'animations/' + name + '.png'
