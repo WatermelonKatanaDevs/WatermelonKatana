@@ -189,6 +189,82 @@
         return new Uint8Array(await response.arrayBuffer());
       }
 
+      async function fetchProjectAssets(projectId, files, updateStatus) {
+        updateStatus('Listing Code.org project assets…');
+        const listUrl = CODE_ORG_BASE + '/v3/assets/' + encodeURIComponent(projectId);
+        const assetList = await fetchJson(listUrl);
+        if (!Array.isArray(assetList)) {
+          throw new Error('Code.org returned an invalid asset listing for project ' + projectId + '.');
+        }
+
+        const assetPaths = new Map();
+        for (let index = 0; index < assetList.length; index++) {
+          const asset = assetList[index];
+          const filename = String(asset?.filename || '');
+          if (!filename || filename.includes('/') || filename.includes('\\\\') || filename === '.' || filename === '..') {
+            throw new Error('Code.org returned an invalid asset filename: ' + filename);
+          }
+
+          const archivePath = 'assets/' + filename;
+          const assetUrl = CODE_ORG_BASE + '/v3/assets/' +
+            encodeURIComponent(projectId) + '/' + encodeURIComponent(filename);
+          updateStatus('Downloading project asset ' + (index + 1) + ' of ' + assetList.length + ': ' + filename);
+          files.push({name:archivePath, data:await fetchBinary(assetUrl)});
+          assetPaths.set(filename, './' + archivePath);
+        }
+
+        return assetPaths;
+      }
+
+      function rewriteProjectAssetReferences(value, projectId, assetPaths) {
+        const assetUrlPattern = new RegExp(
+          '(?:https?:\\\\/\\\\/studio\\\\.code\\\\.org)?\\\\/v3\\\\/assets\\\\/' +
+          projectId.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\      async function fetchBinary(url) {
+        const response = await corsFetch(url);
+        return new Uint8Array(await response.arrayBuffer());
+      }
+') +
+          '\\\\/([^/?#"' + String.fromCharCode(39) + '\\\\s)]+)',
+          'gi'
+        );
+
+        if (typeof value === 'string') {
+          return value.replace(assetUrlPattern, (match, encodedFilename) => {
+            let filename = encodedFilename;
+            try {
+              filename = decodeURIComponent(encodedFilename);
+            } catch (error) {
+              throw new Error('Invalid URL encoding in Code.org asset reference: ' + encodedFilename);
+            }
+            return assetPaths.get(filename) || match;
+          });
+        }
+
+        if (Array.isArray(value)) {
+          return value.map(item => rewriteProjectAssetReferences(item, projectId, assetPaths));
+        }
+
+        if (value && typeof value === 'object') {
+          for (const [key, child] of Object.entries(value)) {
+            value[key] = rewriteProjectAssetReferences(child, projectId, assetPaths);
+          }
+        }
+
+        return value;
+      }
+
+      function createProjectArchiveName(projectName, projectType, projectId) {
+        const safeName = String(projectName || (projectType + ' project ' + projectId))
+          .normalize('NFKC')
+          .replace(/[\\\\/:*?"<>|\\x00-\\x1f]/g, '-')
+          .replace(/\\s+/g, ' ')
+          .replace(/[. ]+$/g, '')
+          .trim()
+          .slice(0, 120) || ('Code.org project ' + projectId);
+        const typeLabel = projectType === 'gamelab' ? 'Game Lab' : 'App Lab';
+        return safeName + ' - ' + typeLabel + '.zip';
+      }
+
       function inlineJson(value) {
         return JSON.stringify(value).replace(/</g, '\\u003c');
       }
@@ -629,10 +705,15 @@
         }
         if (!projectJson || typeof projectJson !== 'object') throw new Error('Code.org returned an invalid project source.');
 
+        const archiveName = createProjectArchiveName(channel.name, projectType, projectId);
+        const originalProjectJson = JSON.parse(JSON.stringify(projectJson));
+        const runtimeProjectJson = JSON.parse(JSON.stringify(projectJson));
         const files = [
-          { name: 'code.org/main.json', data: inlineJson(projectJson) },
+          { name: 'code.org/main.json', data: inlineJson(originalProjectJson) },
           { name: 'code.org/channel.json', data: inlineJson(channel) }
         ];
+        const projectAssetPaths = await fetchProjectAssets(projectId, files, updateStatus);
+        rewriteProjectAssetReferences(runtimeProjectJson, projectId, projectAssetPaths);
         updateStatus('Fetching ' + (projectType === 'applab' ? 'App Lab' : 'Game Lab') + ' runtime files…');
 
         const sandboxSource = await fetchTurboWarpFile('dependencies/sandbox.js', false);
@@ -660,7 +741,7 @@
           }
 
           updateStatus('Fetching Game Lab animation assets…');
-          const animationList = projectJson.animations || { orderedKeys: [], propsByKey: {} };
+          const animationList = runtimeProjectJson.animations || { orderedKeys: [], propsByKey: {} };
           animationList.orderedKeys = Array.isArray(animationList.orderedKeys) ? animationList.orderedKeys : [];
           animationList.propsByKey = animationList.propsByKey || {};
           for (let index = 0; index < animationList.orderedKeys.length; index++) {
@@ -684,7 +765,7 @@
             name: 'turbowarp/gamelab/assets/gamelab-icons.png',
             data: await fetchBinary(CODE_ORG_BASE + '/blockly/media/gamelab/icons.png')
           });
-          const runtimeScript = createGameLabRuntimeScript(projectJson, animationList);
+          const runtimeScript = createGameLabRuntimeScript(runtimeProjectJson, animationList);
           files.push({ name: 'index.html', data: createGameLabHtml(projectId, channel.name, runtimeScript) });
         } else {
           const runtimeFiles = await addTurboWarpFiles(files, APP_LAB_RUNTIME_FILES, 'turbowarp/applab/');
@@ -694,13 +775,13 @@
           }
 
           updateStatus('Preparing App Lab interface and icons…');
-          const screenHtml = await renderAppLabScreen(projectJson.html || '', runtimeFiles);
-          files.push({ name: 'index.html', data: createAppLabHtml(projectId, channel.name, projectJson, screenHtml) });
+          const screenHtml = await renderAppLabScreen(runtimeProjectJson.html || '', runtimeFiles);
+          files.push({ name: 'index.html', data: createAppLabHtml(projectId, channel.name, runtimeProjectJson, screenHtml) });
         }
 
         if (!files.some(file => file.name === 'index.html')) throw new Error('The exporter did not generate an index.html file.');
-        updateStatus('Building project ZIP (' + files.length + ' files)…');
-        return createZip(files);
+        updateStatus('Building ' + archiveName + ' (' + files.length + ' files)…');
+        return {archive:createZip(files), fileName:archiveName};
       }
 
       async function startImport(rawInput) {
@@ -718,7 +799,7 @@
         editorFrame.hidden = true;
 
         try {
-          const archive = await buildProjectZip(projectId, message => {
+          const projectExport = await buildProjectZip(projectId, message => {
             statusPanel.textContent = message;
           });
           window.addEventListener('message', event => {
@@ -736,8 +817,8 @@
           editorFrame.addEventListener('load', () => {
             editorFrame.contentWindow.postMessage({
               type:'wk-cdo-import-zip',
-              fileName:'CDO Export.zip',
-              blob:archive
+              fileName:projectExport.fileName,
+              blob:projectExport.archive
             }, location.origin);
           }, {once:true});
           editorFrame.hidden = false;
