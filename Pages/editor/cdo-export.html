@@ -217,19 +217,11 @@
       }
 
       function rewriteProjectAssetReferences(value, projectId, assetPaths) {
-        const assetUrlPattern = new RegExp(
-          '(?:https?:\\\\/\\\\/studio\\\\.code\\\\.org)?\\\\/v3\\\\/assets\\\\/' +
-          projectId.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\      async function fetchBinary(url) {
-        const response = await corsFetch(url);
-        return new Uint8Array(await response.arrayBuffer());
-      }
-') +
-          '\\\\/([^/?#"' + String.fromCharCode(39) + '\\\\s)]+)',
-          'gi'
-        );
+        const assetUrlPattern = /(?:https?:\/\/studio\.code\.org)?\/v3\/assets\/([^/?#"'\\s)]+)\/([^/?#"'\\s)]+)/gi;
 
         if (typeof value === 'string') {
-          return value.replace(assetUrlPattern, (match, encodedFilename) => {
+          return value.replace(assetUrlPattern, (match, assetProjectId, encodedFilename) => {
+            if (assetProjectId !== projectId) return match;
             let filename = encodedFilename;
             try {
               filename = decodeURIComponent(encodedFilename);
