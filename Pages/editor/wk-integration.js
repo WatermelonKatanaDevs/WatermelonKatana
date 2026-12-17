@@ -187,14 +187,29 @@
 
   while (!editor.__sharedBrowserNetwork?._requestObject) await wait(25);
   const originalRequestObject = editor.__sharedBrowserNetwork._requestObject;
-  editor.__sharedBrowserNetwork._requestObject = function(request, ...args) {
+  editor.__sharedBrowserNetwork._requestObject = async function(request, ...args) {
     let requestOrigin = '';
     try { requestOrigin = new URL(request.url, WK_HOST_ORIGIN).origin; } catch (_) {}
     if (requestOrigin !== WK_HOST_ORIGIN) return originalRequestObject.call(this, request, ...args);
     const headers = new request.headers.constructor(request.headers);
     if (!headers.has('X-From-Emulator')) headers.append('X-From-Emulator', '1');
     const modifiedRequest = new request.constructor(request, {headers});
-    return wkHostFetch.call(this, modifiedRequest, ...args);
+
+    // Network._requestObject receives (request, type, filter), not fetch options.
+    // Rebuild the fetch init from the Request itself so its method, headers,
+    // and body survive the host bridge. Read a clone to leave the original
+    // request body available to callers and DevTools.
+    const method = modifiedRequest.method;
+    const body = method === 'GET' || method === 'HEAD'
+      ? null
+      : await modifiedRequest.clone().arrayBuffer();
+
+    return wkHostFetch.call(this, modifiedRequest, {
+      method,
+      headers: modifiedRequest.headers,
+      body,
+      cache: modifiedRequest.cache
+    });
   };
 
 
