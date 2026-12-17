@@ -260,6 +260,7 @@ function renderPage() {
   const p = project;
   const u = me();
   const link = p.platform === "editor" ? location.origin + "/editor/project/" + pid + "/deployment" : p.link;
+  const cdoProjectId = String(p.link || "").match(/\/projects\/(?:applab|gamelab)\/([\w-]{1,64})(?:\/|$)/i)?.[1] || "";
   const tags = (Array.isArray(p.tags) ? p.tags : []).map(t => `<span class="chip accent">#${esc(t)}</span>`).join("");
   document.getElementById("top-title").textContent = p.title || "Project";
   app.innerHTML = `
@@ -287,7 +288,7 @@ function renderPage() {
         <div><strong id="plays">${esc(p.plays || 0)}</strong><span>Plays</span></div>
       </div>
       ${/^https?:\/\//.test(link || "") ? `<a class="btn alt" href="${esc(link)}" target="_blank" rel="noopener">Open original</a>` : ""}
-      ${p.platform === "cdo" ? `<a class="btn alt" href="/editor/cdo-export?url=${encodeURIComponent(p.link)}">View Code</a>` : ""}
+      ${p.platform === "cdo" && cdoProjectId ? `<a class="btn alt" href="/editor/cdo-export?url=${encodeURIComponent(cdoProjectId)}&amp;project=${encodeURIComponent(pid)}">View Code</a>` : ""}
       ${p.editorProject ? `<a class="btn alt" href="/editor/project/${encodeURIComponent(p.id)}">${projectOwner === true ? "Edit Code" : "View Code"}</a>` : ""}
       <div id="owner"></div>
     </section>
