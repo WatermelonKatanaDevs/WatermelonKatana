@@ -328,18 +328,10 @@
       }
 
       async function addTurboWarpFiles(files, paths, destinationRoot) {
-        const loaded = await Promise.all(paths.map(async path => {
-          const isStorageRuntime = path === 'dependencies/applab/applab-api.js' ||
-            path === 'dependencies/gamelab/gamelab-api.js';
-          let data = await fetchTurboWarpFile(path, !isStorageRuntime);
-          if (isStorageRuntime) {
-            data = new TextEncoder().encode(adaptStorageRuntime(data, path));
-          }
-          return {
-            name: destinationRoot + path.replace(/^dependencies\/(?:applab|gamelab)\//, ''),
-            data
-          };
-        }));
+        const loaded = await Promise.all(paths.map(async path => ({
+          name: destinationRoot + path.replace(/^dependencies\/(?:applab|gamelab)\//, ''),
+          data: await fetchTurboWarpFile(path, true)
+        })));
         files.push(...loaded);
         return loaded;
       }
