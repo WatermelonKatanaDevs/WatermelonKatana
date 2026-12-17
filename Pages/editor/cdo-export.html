@@ -854,25 +854,25 @@
           '    setTimeout(function() { throw error; }, 0);',
           '  });',
           '};'
-        ].join('\\n');
+        ].join('\n');
 
         return [
           '<!doctype html><html><head><meta charset="utf-8">',
           '<meta name="viewport" content="width=device-width, initial-scale=1">',
           '<title>' + title + '</title>',
-          '<script>window.__wkStandaloneExport = true;<\\/script>',
-          '<script src="./turbowarp/sandbox.js"><\\/script>',
+          '<script>window.__wkStandaloneExport = true;<\/script>',
+          '<script src="./turbowarp/sandbox.js"><\/script>',
           '<link rel="preload" href="./turbowarp/applab/fa-brands-400.woff2" as="font" crossorigin>',
           '<link rel="preload" href="./turbowarp/applab/fa-solid-900.woff2" as="font" crossorigin>',
           '<link rel="preload" href="./turbowarp/applab/fa-regular-400.woff2" as="font" crossorigin>',
           '<link rel="preload" href="./turbowarp/applab/fa-v4compatibility.woff2" as="font" crossorigin>',
-          '<script src="./vendor/jquery-1.12.1.min.js"><\\/script>',
-          '<script src="./wkstorage.js"><\\/script>',
-          '<script>window.EXPORT_OPTIONS={channel:' + safeId + ',useDatablockStorage:true};function setExportConfig(config){window.EXPORT_OPTIONS=Object.assign(config,window.EXPORT_OPTIONS);}<\\/script>',
-          '<script src="./export-config.js"><\\/script>',
-          '<script>' + arrayPolyfills + '\\n' + injectScript + '<\\/script>',
-          '<script src="./turbowarp/applab/applab-api.js"><\\/script>',
-          '<script src="https://www.google.com/jsapi"><\\/script>',
+          '<script src="./vendor/jquery-1.12.1.min.js"><\/script>',
+          '<script src="./wkstorage.js"><\/script>',
+          '<script>window.EXPORT_OPTIONS={channel:' + safeId + ',useDatablockStorage:true};function setExportConfig(config){window.EXPORT_OPTIONS=Object.assign(config,window.EXPORT_OPTIONS);}<\/script>',
+          '<script src="./export-config.js"><\/script>',
+          '<script>' + arrayPolyfills + '\\n' + injectScript + '<\/script>',
+          '<script src="./turbowarp/applab/applab-api.js"><\/script>',
+          '<script src="https://www.google.com/jsapi"><\/script>',
           '<link rel="stylesheet" href="./turbowarp/applab/CSS/applab.css">',
           '<link rel="stylesheet" href="./turbowarp/applab/CSS/style.css">',
           '</head><body>',
@@ -880,7 +880,7 @@
           '<button id="BBA1E1582A51E627F185162F66A03477" style="display:none;position:fixed"></button>',
           screenHtml,
           '</div></body></html>'
-        ].join('\\n');
+        ].join('\n');
       }
 
 function rewriteGameLabProjectAssetReferences(projectCode, projectId, assetPaths) {
