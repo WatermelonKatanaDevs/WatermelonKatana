@@ -568,29 +568,54 @@
       function createGameLabHtml(projectId, projectName, runtimeScript) {
         const safeId = inlineJson(projectId);
         const title = escapeHtml(projectName || 'Code.org Game Lab project');
-        return [
-          '<!doctype html><html><head><meta charset="utf-8">',
-          '<meta name="viewport" content="width=device-width, initial-scale=1">',
-          '<title>' + title + '</title>',
-          '<script>window.__wkStandaloneExport = true;<\/script>',
-          '<script src="./turbowarp/sandbox.js"><\/script>',
-          '<link href="./turbowarp/gamelab/gamelab.css" rel="stylesheet">',
-          '<script src="./turbowarp/gamelab/p5.js"><\/script>',
-          '<script src="./turbowarp/gamelab/p5.play.js"><\/script>',
-          '<script>window._FCONFIG_={channel:' + safeId + ',useDatablockStorage:true};function setExportConfig(config){window._FCONFIG_=Object.assign(window._FCONFIG_,config);}<\/script>',
-          '<script src="./export-config.js"><\/script>',
-          '<script src="./vendor/jquery-1.12.1.min.js"><\/script>',
-          '<script src="./wkstorage.js"><\/script>',
-          '<script src="./turbowarp/gamelab/gamelab-api.js"><\/script>',
-          '<script>' + runtimeScript + '<\/script>',
-          '<script>window.addEventListener("DOMContentLoaded",function(){_FCONFIG_.url="https://studio.code.org/projects/gamelab/"+' + safeId + ';_FCONFIG_.pathname="projects/gamelab/"+' + safeId + ';var element=document.getElementById("sketch");function rescale(){element.style.transform="scale("+(Math.min(window.innerWidth,window.innerHeight)/400)+")";}rescale();window.addEventListener("resize",rescale);element.style.transformOrigin="top left";});<\/script>',
-          '<style>html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#000;}body.web{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;}#sketch{position:absolute;top:0;left:0;transform-origin:top left;}</style>',
-          '</head><body class="web" style="position:fixed;top:0;left:0;width:400px;height:565px;">',
-          '<div id="sketch" class="web"></div>',
-          '<div id="soft-buttons" style="display:none"><button id="leftButton" disabled class="arrow"></button><button id="rightButton" disabled class="arrow"></button><button id="upButton" disabled class="arrow"></button><button id="downButton" disabled class="arrow"></button></div>',
-          '<div id="studio-dpad-container" style="display:none;position:absolute;width:400px;bottom:5px;height:157px;overflow-y:hidden;z-index:-1;"></div>',
-          '</body></html>'
-        ].join('\n');
+
+        return `<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>${title}</title>
+  <script>window.__wkStandaloneExport = true;<\/script>
+  <script src="./turbowarp/sandbox.js"><\/script>
+  <link href="./turbowarp/gamelab/gamelab.css" rel="stylesheet">
+  <script src="./turbowarp/gamelab/p5.js"><\/script>
+  <script src="./turbowarp/gamelab/p5.play.js"><\/script>
+  <script>window._FCONFIG_={channel:${safeId},useDatablockStorage:true};function setExportConfig(config){window._FCONFIG_=Object.assign(window._FCONFIG_,config);}<\/script>
+  <script src="./export-config.js"><\/script>
+  <script src="./vendor/jquery-1.12.1.min.js"><\/script>
+  <script src="./wkstorage.js"><\/script>
+  <script src="./turbowarp/gamelab/gamelab-api.js"><\/script>
+  <script>${runtimeScript}<\/script>
+  <script>
+    window.addEventListener("DOMContentLoaded", function() {
+      _FCONFIG_.url = "https://studio.code.org/projects/gamelab/" + ${safeId};
+      _FCONFIG_.pathname = "projects/gamelab/" + ${safeId};
+      const element = document.getElementById("sketch");
+      function rescale() {
+        element.style.transform = "scale(" + (Math.min(window.innerWidth, window.innerHeight) / 400) + ")";
+      }
+      rescale();
+      window.addEventListener("resize", rescale);
+      element.style.transformOrigin = "top left";
+    });
+  <\/script>
+  <style>
+    html, body { margin:0; width:100%; height:100%; overflow:hidden; background:#000; }
+    body.web { user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; }
+    #sketch { position:absolute; top:0; left:0; transform-origin:top left; }
+  </style>
+</head>
+<body class="web" style="position:fixed;top:0;left:0;width:400px;height:565px;">
+  <div id="sketch" class="web"></div>
+  <div id="soft-buttons" style="display:none">
+    <button id="leftButton" disabled class="arrow"></button>
+    <button id="rightButton" disabled class="arrow"></button>
+    <button id="upButton" disabled class="arrow"></button>
+    <button id="downButton" disabled class="arrow"></button>
+  </div>
+  <div id="studio-dpad-container" style="display:none;position:absolute;width:400px;bottom:5px;height:157px;overflow-y:hidden;z-index:-1;"></div>
+</body>
+</html>`;
       }
 
       async function buildProjectZip(projectId, updateStatus) {
