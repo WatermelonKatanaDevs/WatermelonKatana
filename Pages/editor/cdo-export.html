@@ -587,7 +587,7 @@
           const cssFile = runtimeFiles.find(file => file.name === 'turbowarp/gamelab/gamelab.css');
           if (cssFile) {
             const cssText = new TextDecoder().decode(cssFile.data)
-          .replace(/url\((["']?)assets\/blockly\//g, 'url($1../assets/blockly/')
+              .replace(/url\((["']?)\/blockly\/media\/gamelab\/icons\.png\1\)/g, 'url("./assets/gamelab-icons.png")')
               .replace(/url\((["']?)\/blockly\/media\/gamelab\/icons\.png\1\)/g, 'url("./assets/gamelab-icons.png")')
             cssFile.data = new TextEncoder().encode(cssText);
           }
