@@ -80,6 +80,7 @@
           const res = await fetch("/api/project/data/" + pid);
           const data = await res.json();
           const link = data.platform == "editor" ? (location.origin + "/editor/project/" + pid + "/deployment") : data.link;
+          const cdoProjectId = String(data.link || "").match(/\/projects\/(?:applab|gamelab)\/([\w-]{1,64})(?:\/|$)/i)?.[1] || "";
 
           await createPost(
             postdiv,
@@ -103,7 +104,7 @@
             <b>Plays:</b> <span id="plays">${data.plays || 0}</span>
 
             ${await createActionButton("edit", `onclick="window.location.href += '/edit'"`)}
-             ${data.platform === "cdo" ? `<button onclick="window.location.href='/editor/cdo-export?url=${encodeURIComponent(data.link)}'">View Code</button>` : ""}
+             ${data.platform === "cdo" && cdoProjectId ? `<button onclick="window.location.href='/editor/cdo-export?url=${encodeURIComponent(cdoProjectId)}&project=${encodeURIComponent(data.id)}'">View Code</button>` : ""}
             ${data.editorProject ? `<button onclick="window.location.href='/editor/project/${data.id}'">${projectOwner === true ? "Edit Code" : "View Code"}</button>` : ""}
             ${await createDeleteButton("project", "search")}
             </div>
