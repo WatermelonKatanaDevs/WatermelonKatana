@@ -474,6 +474,8 @@
           '    deleteRecordSync: {value:function(table,record,onSuccess,onError){try{if(typeof table!=="string"||!record||!Number.isInteger(record.id)||record.id<0)throw new Error("Invalid record");success.call(onSuccess,api("delete_record","DELETE",{table_name:table,record_id:record.id}));}catch(error){failure.call(onError,error);}},writable:false},',
           '    startWebRequestSync: {value:function(url,onSuccess,onError){var request=new XMLHttpRequest();request.onreadystatechange=function(){if(request.readyState===4){if(request.status>=200&&request.status<400)success.call(onSuccess,request.responseText);else failure.call(onError,new Error("Request failed: "+request.status));}};request.onerror=function(){failure.call(onError,request);};request.open("GET","/xhr?u="+encodeURIComponent(url),true);request.send();},writable:false}',
           '  });',
+          '  setProperty("BBA1E1582A51E627F185162F66A03477", "image", "icon://fa-search");',
+          '  setTimeout(function(){var iconPrimer=document.getElementById("BBA1E1582A51E627F185162F66A03477");if(iconPrimer)iconPrimer.remove();},3000);',
           '  var userPromise = window.turbowarphost || Promise.resolve({});',
           '  userPromise.then(function(host){if(host&&host.userid)return host.userid;if(typeof window.getUserId==="function")return window.getUserId();return localStorage.userId||"wk-anonymous";})',
           '    .then(function(userId){localStorage.userId=userId;var script=document.createElement("script");script.textContent=' + projectCode + ';document.body.appendChild(script);',
