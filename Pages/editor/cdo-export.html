@@ -217,7 +217,7 @@
       }
 
       function rewriteProjectAssetReferences(value, projectId, assetPaths) {
-        const assetUrlPattern = /(?:https?:\/\/studio\.code\.org)?\/v3\/assets\/([^/?#"'\\s)]+)\/([^/?#"'\\s)]+)/gi;
+        const assetUrlPattern = /(?:https?:\/\/studio\.code\.org)?\/v3\/assets\/([^/?#"' )]+)\/([^/?#"' )]+)/gi;
 
         if (typeof value === 'string') {
           return value.replace(assetUrlPattern, (match, assetProjectId, encodedFilename) => {
