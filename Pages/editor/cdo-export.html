@@ -399,7 +399,8 @@
         }
 
         const screen = page.querySelector('div.screen');
-        return screen ? screen.outerHTML : page.body.innerHTML;
+        const markup = screen ? screen.outerHTML : page.body.innerHTML;
+        return markup.replace(/(["'])(\/v3\/assets\/[^"']+)\1/g, '$1https://studio.code.org$2$1');
       }
 
       function rewriteAppLabCss(css) {
@@ -474,6 +475,7 @@
           '<link rel="preload" href="./turbowarp/applab/fa-regular-400.woff2" as="font" crossorigin>',
           '<link rel="preload" href="./turbowarp/applab/fa-v4compatibility.woff2" as="font" crossorigin>',
           '<script src="./vendor/jquery-1.12.1.min.js"><\/script>',
+          '<script src="./wkstorage.js"><\/script>',
           '<script>window.EXPORT_OPTIONS={channel:' + safeId + ',useDatablockStorage:true};function setExportConfig(config){window.EXPORT_OPTIONS=Object.assign(config,window.EXPORT_OPTIONS);}<\/script>',
           '<script src="./export-config.js"><\/script>',
           '<script>' + arrayPolyfills + '\n' + injectScript + '<\/script>',
@@ -540,6 +542,7 @@
           '<script>window._FCONFIG_={channel:' + safeId + ',useDatablockStorage:true};function setExportConfig(config){window._FCONFIG_=Object.assign(window._FCONFIG_,config);}<\/script>',
           '<script src="./export-config.js"><\/script>',
           '<script src="./vendor/jquery-1.12.1.min.js"><\/script>',
+          '<script src="./wkstorage.js"><\/script>',
           '<script src="./turbowarp/gamelab/gamelab-api.js"><\/script>',
           '<script>' + runtimeScript + '<\/script>',
           '<script>window.addEventListener("DOMContentLoaded",function(){_FCONFIG_.url="https://studio.code.org/projects/gamelab/"+' + safeId + ';_FCONFIG_.pathname="projects/gamelab/"+' + safeId + ';var element=document.getElementById("sketch");function rescale(){element.style.transform="scale("+(Math.min(window.innerWidth,window.innerHeight)/400)+")";}rescale();window.addEventListener("resize",rescale);element.style.transformOrigin="top left";});<\/script>',
@@ -575,20 +578,21 @@
           .replace('if (!inframe) {', 'if (!inframe || window.__wkStandaloneExport) {');
         files.push({ name: 'turbowarp/sandbox.js', data: standaloneSandbox });
 
-        const [jquery, exportConfig] = await Promise.all([
+        const [jquery, exportConfig, storageLibrary] = await Promise.all([
           fetchText('https://code.jquery.com/jquery-1.12.1.min.js'),
-          fetchExportConfig(projectType, projectId)
+          fetchExportConfig(projectType, projectId),
+          fetchText('https://raw.githubusercontent.com/DragonFireGames/WatermelonKatana-Storage-Test/main/public/wkstorage.js')
         ]);
         files.push({ name: 'vendor/jquery-1.12.1.min.js', data: jquery });
         files.push({ name: 'export-config.js', data: exportConfig });
-
+        files.push({ name: 'wkstorage.js', data: storageLibrary });
         if (projectType === 'gamelab') {
           const runtimeFiles = await addTurboWarpFiles(files, GAME_LAB_RUNTIME_FILES, 'turbowarp/gamelab/');
           const cssFile = runtimeFiles.find(file => file.name === 'turbowarp/gamelab/gamelab.css');
           if (cssFile) {
             const cssText = new TextDecoder().decode(cssFile.data)
               .replace(/url\((["']?)\/blockly\/media\/gamelab\/icons\.png\1\)/g, 'url("./assets/gamelab-icons.png")')
-              .replace(/url\((["']?)\/blockly\/media\/gamelab\/icons\.png\1\)/g, 'url("./assets/gamelab-icons.png")')
+              .replace(/url\((["']?)\/media\/gamelab\/icons\.png\1\)/g, 'url("./assets/gamelab-icons.png")');
             cssFile.data = new TextEncoder().encode(cssText);
           }
 
