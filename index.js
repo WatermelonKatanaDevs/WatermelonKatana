@@ -230,6 +230,8 @@ app.get("/editor-integration.js", (req, res) => {
   res.sendFile(__dirname + '/Pages/editor/wk-integration.js');
 });
 
+app.get("/editor/cdo-export", (req, res) => res.sendFile(cldir + "/editor/cdo-export.html"));
+
 app.get("/editor", makeFormToken, async (req, res) => {
   try {
     const src = editorPageUrl('index.html', {
