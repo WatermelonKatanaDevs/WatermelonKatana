@@ -498,6 +498,37 @@
         return loaded;
       }
 
+      async function ensureGameLabRuntimeFiles(files, runtimeFiles) {
+        const requiredFiles = [
+          { path: 'runner/gamelab-api.js', minimumSize: 100000 },
+          { path: 'runner/gamelab.css', minimumSize: 1000 },
+          { path: 'runner/p5.js', minimumSize: 1000000 },
+          { path: 'runner/p5.play.js', minimumSize: 100000 }
+        ];
+
+        for (const requiredFile of requiredFiles) {
+          let file = runtimeFiles.find(item => item.name === requiredFile.path);
+          if (!file && requiredFile.path === 'runner/p5.js') {
+            const data = await fetchTurboWarpFile('dependencies/gamelab/p5.js', true);
+            file = { name: requiredFile.path, data };
+            files.push(file);
+            runtimeFiles.push(file);
+          }
+
+          if (!file) {
+            throw new Error('The Game Lab runtime is incomplete: missing ' + requiredFile.path + '.');
+          }
+
+          const size = file.data?.byteLength ?? file.data?.length ?? 0;
+          if (size < requiredFile.minimumSize) {
+            throw new Error(
+              'The Game Lab runtime file ' + requiredFile.path +
+              ' is unexpectedly small (' + size + ' bytes); refusing to export an incomplete project.'
+            );
+          }
+        }
+      }
+
       async function fetchExportConfig(projectType, projectId) {
         const url = CODE_ORG_BASE + '/projects/' + projectType + '/' +
           encodeURIComponent(projectId) + '/export_config?script_call=setExportConfig';
@@ -955,6 +986,7 @@ function rewriteGameLabProjectAssetReferences(projectCode, projectId, assetPaths
           );
 
           const runtimeFiles = await addTurboWarpFiles(files, GAME_LAB_RUNTIME_FILES, 'runner/');
+          await ensureGameLabRuntimeFiles(files, runtimeFiles);
           const cssFile = runtimeFiles.find(file => file.name === 'runner/gamelab.css');
           if (cssFile) {
             const cssText = new TextDecoder().decode(cssFile.data)
