@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>CDO Export | WatermelonKatana</title>
+  <style>
+    :root { color-scheme:dark; font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; background:#181818; color:#eee; }
+    * { box-sizing:border-box; }
+    html,body { margin:0; min-height:100%; }
+    body { min-height:100vh; display:grid; place-items:center; padding:24px; }
+    main { width:min(100%,520px); }
+    h1 { margin:0 0 10px; font-size:1.45rem; font-weight:650; }
+    p { color:#aaa; line-height:1.5; margin:0 0 22px; }
+    label { display:block; margin-bottom:8px; font-size:.9rem; color:#ddd; }
+    input { width:100%; border:1px solid #444; border-radius:7px; background:#222; color:#fff; padding:12px 13px; font:inherit; outline:none; }
+    input:focus { border-color:#de6c83; box-shadow:0 0 0 2px #de6c8328; }
+    button { margin-top:13px; border:0; border-radius:7px; background:#de6c83; color:#171717; padding:11px 16px; font:600 14px system-ui,sans-serif; cursor:pointer; }
+    button:hover { filter:brightness(1.08); }
+    #error { color:#ff9cae; margin-top:12px; white-space:pre-wrap; }
+    #status { text-align:center; color:#ddd; }
+    #editorFrame { position:fixed; inset:0; width:100%; height:100%; border:0; background:#181818; }
+    [hidden] { display:none !important; }
+  </style>
+</head>
+<body>
+  <main id="formPanel">
+    <h1>Open a Code.org project</h1>
+    <p>Enter a Code.org project URL to pass it into the Editor as a temporary export file.</p>
+    <form action="/editor/cdo-export" method="get">
+      <label for="projectUrl">Code.org project URL</label>
+      <input id="projectUrl" name="url" type="url" placeholder="https://studio.code.org/projects/applab/..." autocomplete="url" required>
+      <button type="submit">Open in Editor</button>
+      <div id="error" role="alert"></div>
+    </form>
+  </main>
+  <div id="status" hidden>Preparing the CDO export…</div>
+  <iframe id="editorFrame" title="WatermelonKatana Editor" hidden></iframe>
+  <script>
+    (() => {
+      const params = new URLSearchParams(location.search);
+      const projectUrl = params.get('url');
+      const formPanel = document.getElementById('formPanel');
+      const input = document.getElementById('projectUrl');
+      const errorPanel = document.getElementById('error');
+      const statusPanel = document.getElementById('status');
+      const editorFrame = document.getElementById('editorFrame');
+
+      function showForm(message, value = '') {
+        formPanel.hidden = false;
+        statusPanel.hidden = true;
+        editorFrame.hidden = true;
+        input.value = value;
+        errorPanel.textContent = message || '';
+      }
+
+      function validateProjectUrl(value) {
+        let url;
+        try {
+          url = new URL(value);
+        } catch (_) {
+          throw new Error('Enter a valid Code.org project URL.');
+        }
+        if (!['https:', 'http:'].includes(url.protocol) ||
+            !(url.hostname === 'code.org' || url.hostname.endsWith('.code.org'))) {
+          throw new Error('The URL must point to code.org or one of its subdomains.');
+        }
+        return value;
+      }
+
+      function crc32(bytes) {
+        let crc = 0xffffffff;
+        for (const byte of bytes) {
+          crc ^= byte;
+          for (let bit = 0; bit < 8; bit++) {
+            crc = (crc >>> 1) ^ (0xedb88320 & -(crc & 1));
+          }
+        }
+        return (crc ^ 0xffffffff) >>> 0;
+      }
+
+      function createZip(fileName, content) {
+        const encoder = new TextEncoder();
+        const nameBytes = encoder.encode(fileName);
+        const contentBytes = encoder.encode(content);
+        const checksum = crc32(contentBytes);
+        const localHeader = new Uint8Array(30 + nameBytes.length);
+        const localView = new DataView(localHeader.buffer);
+        localView.setUint32(0, 0x04034b50, true);
+        localView.setUint16(4, 20, true);
+        localView.setUint16(6, 0x0800, true);
+        localView.setUint16(8, 0, true);
+        localView.setUint16(10, 0, true);
+        localView.setUint16(12, 0x21, true);
+        localView.setUint32(14, checksum, true);
+        localView.setUint32(18, contentBytes.length, true);
+        localView.setUint32(22, contentBytes.length, true);
+        localView.setUint16(26, nameBytes.length, true);
+        localView.setUint16(28, 0, true);
+        localHeader.set(nameBytes, 30);
+
+        const centralDirectory = new Uint8Array(46 + nameBytes.length);
+        const centralView = new DataView(centralDirectory.buffer);
+        centralView.setUint32(0, 0x02014b50, true);
+        centralView.setUint16(4, 20, true);
+        centralView.setUint16(6, 20, true);
+        centralView.setUint16(8, 0x0800, true);
+        centralView.setUint16(10, 0, true);
+        centralView.setUint16(12, 0, true);
+        centralView.setUint16(14, 0x21, true);
+        centralView.setUint32(16, checksum, true);
+        centralView.setUint32(20, contentBytes.length, true);
+        centralView.setUint32(24, contentBytes.length, true);
+        centralView.setUint16(28, nameBytes.length, true);
+        centralView.setUint16(30, 0, true);
+        centralView.setUint16(32, 0, true);
+        centralView.setUint16(34, 0, true);
+        centralView.setUint16(36, 0, true);
+        centralView.setUint32(38, 0, true);
+        centralView.setUint32(42, 0, true);
+        centralDirectory.set(nameBytes, 46);
+
+        const centralOffset = localHeader.length + contentBytes.length;
+        const endRecord = new Uint8Array(22);
+        const endView = new DataView(endRecord.buffer);
+        endView.setUint32(0, 0x06054b50, true);
+        endView.setUint16(4, 0, true);
+        endView.setUint16(6, 0, true);
+        endView.setUint16(8, 1, true);
+        endView.setUint16(10, 1, true);
+        endView.setUint32(12, centralDirectory.length, true);
+        endView.setUint32(16, centralOffset, true);
+        endView.setUint16(20, 0, true);
+
+        return new Blob([localHeader, contentBytes, centralDirectory, endRecord], {
+          type:'application/zip'
+        });
+      }
+
+      async function startImport(rawUrl) {
+        let validatedUrl;
+        try {
+          validatedUrl = validateProjectUrl(rawUrl);
+        } catch (error) {
+          showForm(error.message, rawUrl);
+          return;
+        }
+
+        formPanel.hidden = true;
+        statusPanel.hidden = false;
+        editorFrame.hidden = true;
+
+        try {
+          const archive = createZip('code.org-url.txt', validatedUrl);
+          window.addEventListener('message', event => {
+            if (event.source !== editorFrame.contentWindow || event.origin !== location.origin) return;
+            if (event.data?.type !== 'wk-cdo-import-result') return;
+            if (event.data.ok) {
+              statusPanel.hidden = true;
+            } else {
+              statusPanel.textContent = 'The Editor opened, but the ZIP could not be imported: ' + String(event.data.error || 'Unknown error');
+            }
+          });
+
+          editorFrame.addEventListener('load', () => {
+            editorFrame.contentWindow.postMessage({
+              type:'wk-cdo-import-zip',
+              fileName:'CDO Export.zip',
+              blob:archive
+            }, location.origin);
+          }, {once:true});
+          editorFrame.hidden = false;
+          editorFrame.src = '/editor';
+        } catch (error) {
+          showForm(error?.message || String(error), rawUrl);
+        }
+      }
+
+      if (projectUrl) {
+        void startImport(projectUrl);
+      } else {
+        showForm('');
+      }
+    })();
+  </script>
+</body>
+</html>
