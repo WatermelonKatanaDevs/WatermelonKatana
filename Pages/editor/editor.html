@@ -152,7 +152,9 @@
           if (!(payload?.blob instanceof Blob)) throw new Error('The CDO import did not contain a ZIP archive.');
           const editorApi = window.__wkEditorBridge?.remote?.Editor?.EditorApp;
           if (!editorApi?.importZip) throw new Error('The Editor ZIP import API is unavailable.');
-          await editorApi.importZip(payload.blob, payload.fileName || 'CDO Export.zip');
+          await editorApi.importZip(payload.blob, payload.fileName || 'CDO Export.zip', {
+            initialLayout: payload.initialLayout
+          });
           window.parent.postMessage({
             type:'wk-cdo-import-result',
             ok:true
@@ -176,7 +178,10 @@
         if (!(event.data.blob instanceof Blob)) return;
         const payload = {
           blob:event.data.blob,
-          fileName:String(event.data.fileName || 'CDO Export.zip')
+          fileName:String(event.data.fileName || 'CDO Export.zip'),
+          initialLayout:event.data.initialLayout && typeof event.data.initialLayout === 'object'
+            ? event.data.initialLayout
+            : null
         };
         if (!window.__wkEditorBridge) pendingCdoImport = payload;
         else void importCdoArchive(payload);
