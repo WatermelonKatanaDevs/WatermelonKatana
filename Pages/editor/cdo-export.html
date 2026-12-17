@@ -233,7 +233,7 @@
       }
 
       function rewriteProjectAssetReferences(value, projectId, assetPaths) {
-        const assetUrlPattern = /(?:https?:\\/\\/studio\\.code\\.org)?\\/v3\\/assets\\/([^/?#"' )]+)\\/([^?#"' )]+)/gi;
+        const assetUrlPattern = /(?:https?:\/\/studio\.code\.org)?\/v3\/assets\/([^/?#"' )]+)\/([^?#"' )]+)/gi;
 
         if (typeof value === 'string') {
           return value.replace(assetUrlPattern, (match, assetProjectId, encodedFilename) => {
@@ -637,11 +637,11 @@
   <title>${title}</title>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <script src="./runner/vendor/jquery-1.12.1.min.js"><\\/script>
+  <script src="./runner/vendor/jquery-1.12.1.min.js"><\/script>
   <link href="./runner/gamelab.css" rel="stylesheet" type="text/css">
-  <script src="./runner/p5.js"><\\/script>
-  <script src="./runner/p5.play.js"><\\/script>
-  <script src="./runner/wkstorage.js"><\\/script>
+  <script src="./runner/p5.js"><\/script>
+  <script src="./runner/p5.play.js"><\/script>
+  <script src="./runner/wkstorage.js"><\/script>
   <script>
     window.wait = function(milliseconds) {
       return new Promise(resolve => setTimeout(resolve, milliseconds));
@@ -663,11 +663,11 @@
       return url;
     })();
     _FCONFIG_.pathname = "projects/gamelab/" + ${safeId};
-  <\\/script>
-  <script src="./runner/gamelab-api.js"><\\/script>
-  <script src="./animations.js"><\\/script>
-  <script src="./runner/code-runner.js"><\\/script>
-  <script src="https://studio.code.org/projects/gamelab/${encodedProjectId}/export_config?script_call=setExportConfig"><\\/script>
+  <\/script>
+  <script src="./runner/gamelab-api.js"><\/script>
+  <script src="./animations.js"><\/script>
+  <script src="./runner/code-runner.js"><\/script>
+  <script src="https://studio.code.org/projects/gamelab/${encodedProjectId}/export_config?script_call=setExportConfig"><\/script>
   <style>
     body.expo { background-color: black; }
     #sketch.expo.no-controls { top: 82px; }
@@ -724,7 +724,7 @@
           const cssFile = runtimeFiles.find(file => file.name === 'runner/gamelab.css');
           if (cssFile) {
             const cssText = new TextDecoder().decode(cssFile.data)
-              .replace(/url\\((["']?)\\/blockly\\/media\\/gamelab\\/icons\\.png\\1\\)/g, 'url("../assets/gamelab-icons.png")')
+              .replace(/url\((["']?)\/blockly\/media\/gamelab\/icons\.png\1\)/g, 'url("../assets/gamelab-icons.png")')
               .replace(/url\\((["']?)\\/media\\/gamelab\\/icons\\.png\\1\\)/g, 'url("../assets/gamelab-icons.png")');
             cssFile.data = new TextEncoder().encode(cssText);
           }
