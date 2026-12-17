@@ -539,32 +539,10 @@
           { name: 'runner/p5.js', data: new TextEncoder().encode(p5) },
           { name: 'runner/p5.play.js', data: new TextEncoder().encode(p5Play) }
         ];
-        const minimumSizes = {
-          'runner/gamelab-api.js': 100000,
-          'runner/gamelab.css': 1000,
-          // Code.org's current p5 runtime is approximately 993 KB. Do not
-          // impose the old 1 MB threshold, which rejected a valid response.
-          'runner/p5.js': 100000,
-          'runner/p5.play.js': 100000
-        };
-
         for (const runtimeFile of loaded) {
-          const minimumSize = minimumSizes[runtimeFile.name];
-          if (runtimeFile.data.length < minimumSize) {
-            throw new Error(
-              'The Code.org runtime file ' + runtimeFile.name + ' is unexpectedly small (' +
-              runtimeFile.data.length + ' bytes); refusing to export an incomplete project.'
-            );
-          }
           if (files.some(file => file.name === runtimeFile.name)) {
             throw new Error('Duplicate Game Lab runtime file: ' + runtimeFile.name);
           }
-        }
-
-        const p5Source = p5.trim();
-        if (!/p5(?:\.prototype|\s*=|\s*\()/i.test(p5Source) ||
-            !/prototype/i.test(p5Source)) {
-          throw new Error('The Code.org p5 runtime response does not contain the expected p5 implementation.');
         }
 
         files.push(...loaded);
