@@ -89,8 +89,7 @@
       }
 
       const TURBOWARP_RAW_BASE = 'https://raw.githubusercontent.com/WatermelonKatanaDevs/TurboWarp/main/';
-      const WATERMELON_RAW_BASE = 'https://raw.githubusercontent.com/WatermelonKatanaDevs/WatermelonKatana/main/';
-      const GAME_LAB_CODE_RUNNER_PATH = 'Pages/editor/cdo-runtime/gamelab/code-runner.js';
+      const CDO_EXPORTER_RAW_BASE = 'https://raw.githubusercontent.com/WatermelonKatanaDevs/cdo-exporter/main/';
       const SOUND_LIBRARY_REFERENCE_PATTERN = new RegExp('\\bsound://[-A-Z0-9+&@#/%?=~_|!:,.;]*[-A-Z0-9+&@#/%=~_|]', 'gi');
       const CODE_ORG_BASE = 'https://studio.code.org';
       const FONT_AWESOME_EXPORTER_PATH = 'cdo-expo/ale.js';
@@ -511,30 +510,20 @@
         }
 
         throw new Error(
-          'Could not fetch the Code.org ' + description + '. ' + errors.join(' | ')
+          'Could not fetch ' + description + '. ' + errors.join(' | ')
         );
       }
 
       async function fetchGameLabRuntimeFiles(files) {
-        const cacheBust = '?__cb__=' + String(Math.random()).slice(2);
-        const runtimeBase = CODE_ORG_BASE + '/blockly';
-
-        const [webpackRuntime, gameLabApi, css, p5, p5Play] = await Promise.all([
-          fetchFirstAvailableText([
-            runtimeBase + '/js/webpack-runtime.min.js' + cacheBust,
-            runtimeBase + '/js/webpack-runtime.js' + cacheBust
-          ], 'webpack runtime'),
-          fetchFirstAvailableText([
-            runtimeBase + '/js/gamelab-api.min.js' + cacheBust,
-            runtimeBase + '/js/gamelab-api.js' + cacheBust
-          ], 'Game Lab API'),
-          fetchFirstAvailableText([runtimeBase + '/css/gamelab.css' + cacheBust], 'Game Lab stylesheet'),
-          fetchFirstAvailableText([runtimeBase + '/js/p5play/p5.js' + cacheBust], 'Game Lab p5 runtime'),
-          fetchFirstAvailableText([runtimeBase + '/js/p5play/p5.play.js' + cacheBust], 'Game Lab p5.play runtime')
+        const [gameLabApi, css, p5, p5Play] = await Promise.all([
+          fetchFirstAvailableText([CDO_EXPORTER_RAW_BASE + 'gamelab/gamelab-api.js'], 'the GitHub Game Lab API'),
+          fetchFirstAvailableText([CDO_EXPORTER_RAW_BASE + 'gamelab/gamelab.css'], 'the GitHub Game Lab stylesheet'),
+          fetchFirstAvailableText([CDO_EXPORTER_RAW_BASE + 'gamelab/p5.js'], 'the GitHub Game Lab p5 runtime'),
+          fetchFirstAvailableText([CDO_EXPORTER_RAW_BASE + 'gamelab/p5.play.js'], 'the GitHub Game Lab p5.play runtime')
         ]);
 
         const loaded = [
-          { name: 'runner/gamelab-api.js', data: new TextEncoder().encode(webpackRuntime + '\n' + gameLabApi) },
+          { name: 'runner/gamelab-api.js', data: new TextEncoder().encode(gameLabApi) },
           { name: 'runner/gamelab.css', data: new TextEncoder().encode(css) },
           { name: 'runner/p5.js', data: new TextEncoder().encode(p5) },
           { name: 'runner/p5.play.js', data: new TextEncoder().encode(p5Play) }
@@ -996,8 +985,8 @@ function rewriteGameLabProjectAssetReferences(projectCode, projectId, assetPaths
         if (projectType === 'gamelab') {
           const [jquery, storageLibrary, codeRunner] = await Promise.all([
             fetchText('https://code.jquery.com/jquery-1.12.1.min.js'),
-            fetchText('https://raw.githubusercontent.com/DragonFireGames/WatermelonKatana-Storage-Test/main/public/wkstorage.js'),
-            fetchText(WATERMELON_RAW_BASE + GAME_LAB_CODE_RUNNER_PATH)
+            fetchFirstAvailableText([CDO_EXPORTER_RAW_BASE + 'wkstorage.js'], 'the GitHub Game Lab storage library'),
+            fetchFirstAvailableText([CDO_EXPORTER_RAW_BASE + 'gamelab/code-runner.js'], 'the GitHub Game Lab code runner')
           ]);
           files.push(
             { name: 'runner/vendor/jquery-1.12.1.min.js', data: jquery },
@@ -1005,7 +994,7 @@ function rewriteGameLabProjectAssetReferences(projectCode, projectId, assetPaths
             { name: 'runner/code-runner.js', data: codeRunner }
           );
 
-          updateStatus('Fetching the official Code.org Game Lab runtime…');
+          updateStatus('Fetching the working Game Lab runtime from GitHub…');
           await fetchGameLabRuntimeFiles(files);
 
           updateStatus('Fetching Game Lab animation assets…');
