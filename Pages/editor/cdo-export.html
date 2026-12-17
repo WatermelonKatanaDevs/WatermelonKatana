@@ -104,40 +104,41 @@
         autoClear: true,
         usePeerServer: false,
         peerLayer: 'peer',
-        saveEnvironmentVariables: false,
-        startupLayout: {
-          workbench: {
-            version: 1,
-            root: {
+        saveEnvironmentVariables: false
+      }, null, 2);
+
+      const EDITOR_IMPORT_LAYOUT = {
+        workbench: {
+          version: 1,
+          root: {
+            type: 'split',
+            dir: 'horizontal',
+            ratio: 0.5,
+            a: {
+              type: 'group',
+              tabs: [{kind: 'file', path: 'code.js', view: null}],
+              active: 0
+            },
+            b: {
               type: 'split',
-              dir: 'horizontal',
-              ratio: 0.5,
+              dir: 'vertical',
+              ratio: 2 / 3,
               a: {
                 type: 'group',
-                tabs: [{kind: 'file', path: 'code.js', view: null}],
+                tabs: [{kind: 'builtin', builtin: 'browser'}],
                 active: 0
               },
               b: {
-                type: 'split',
-                dir: 'vertical',
-                ratio: 2 / 3,
-                a: {
-                  type: 'group',
-                  tabs: [{kind: 'builtin', builtin: 'browser'}],
-                  active: 0
-                },
-                b: {
-                  type: 'group',
-                  tabs: [{kind: 'builtin', builtin: 'terminal'}],
-                  active: 0
-                }
+                type: 'group',
+                tabs: [{kind: 'builtin', builtin: 'terminal'}],
+                active: 0
               }
             }
-          },
-          sidebar: 'explorer',
-          activeActivity: 'activityExplorer'
-        }
-      }, null, 2);
+          }
+        },
+        sidebar: 'explorer',
+        activeActivity: 'activityExplorer'
+      };
       const SOUND_LIBRARY_REFERENCE_PATTERN = new RegExp('\\bsound://[-A-Z0-9+&@#/%?=~_|!:,.;]*[-A-Z0-9+&@#/%=~_|]', 'gi');
       const CODE_ORG_BASE = 'https://studio.code.org';
       const FONT_AWESOME_EXPORTER_PATH = 'cdo-expo/ale.js';
@@ -1204,7 +1205,8 @@ function rewriteGameLabProjectAssetReferences(projectCode, projectId, assetPaths
             editorFrame.contentWindow.postMessage({
               type:'wk-cdo-import-zip',
               fileName:projectExport.fileName,
-              blob:projectExport.archive
+              blob:projectExport.archive,
+              initialLayout:EDITOR_IMPORT_LAYOUT
             }, location.origin);
           }, {once:true});
           editorFrame.hidden = false;
