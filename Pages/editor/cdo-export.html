@@ -670,7 +670,7 @@ function rewriteGameLabProjectAssetReferences(projectCode, projectId, assetPaths
           const searchValues = new Set([filename, assetUrl]);
 
           for (const searchValue of searchValues) {
-            const quotedAssetPattern = new RegExp('(["\\'])' + escapeRegex(searchValue) + '\\1', 'g');
+            const quotedAssetPattern = new RegExp("([\"'])" + escapeRegex(searchValue) + "\\1", "g");
             rewrittenCode = rewrittenCode.replace(
               quotedAssetPattern,
               (match, quote) => quote + archivePath + quote
