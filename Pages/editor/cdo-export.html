@@ -210,7 +210,7 @@
             }
             seenPaths.add(archivePath);
 
-            const encodedFilename = filename.split('/').map(encodeURIComponent).join('/');
+            const encodedFilename = encodeURIComponent(filename);
             const assetUrl = CODE_ORG_BASE + '/v3/assets/' +
               encodeURIComponent(projectId) + '/' + encodedFilename;
             updateStatus('Downloading project asset ' + (offset + batchIndex + 1) +
