@@ -251,7 +251,7 @@ app.get("/editor", makeFormToken, async (req, res) => {
 app.get("/editor/project/:id/deployment", checkAuth, async (req, res) => {
   try {
     const project = await Projects.findOne({ _id: req.params.id });
-    if (!project) return res.status(404).sendFile(cldir + "/404.html");
+    if (!project || !project.editorProject || !project.editorRepository) return res.status(404).sendFile(cldir + "/404.html");
     const tok = res.locals.userToken;
     const viewer = tok ? await Users.findOne({ _id: String(tok.id) }) : null;
     const owner = !!tok && (project.posterId === tok.id || isadmin(tok.role));
