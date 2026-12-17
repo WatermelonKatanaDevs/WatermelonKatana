@@ -696,7 +696,118 @@ function rewriteGameLabProjectAssetReferences(projectCode, projectId, assetPaths
         return rewrittenCode;
       }
 
-            function createGameLabAnimationsScript(animationList) {
+            async function createGameLabPiskelFile(animation, imageData) {
+        const animationName = String(animation.name || '').trim();
+        const frameWidth = Number(animation.frameSize?.x);
+        const frameHeight = Number(animation.frameSize?.y);
+        const columns = Number(animation.exportFrameLayout?.x);
+        const rows = Number(animation.exportFrameLayout?.y);
+        const frameCount = Number(animation.frameCount);
+
+        if (!Number.isInteger(frameWidth) || frameWidth < 1 ||
+            !Number.isInteger(frameHeight) || frameHeight < 1 ||
+            !Number.isInteger(columns) || columns < 1 ||
+            !Number.isInteger(rows) || rows < 1 ||
+            !Number.isInteger(frameCount) || frameCount < 1 ||
+            frameCount > columns * rows) {
+          throw new Error('Game Lab animation cannot be converted to Piskel: invalid frame layout for ' + animationName);
+        }
+
+        const rawFrameDelay = Number(animation.frameDelay);
+        const frameDelay = Number.isFinite(rawFrameDelay) && rawFrameDelay > 0
+          ? rawFrameDelay
+          : 4;
+        const looping = Boolean(animation.looping);
+        const fps = 60 / frameDelay;
+        const objectUrl = URL.createObjectURL(new Blob([imageData], {type:'image/png'}));
+
+        try {
+          const image = await new Promise((resolve, reject) => {
+            const loadedImage = new Image();
+            loadedImage.onload = () => resolve(loadedImage);
+            loadedImage.onerror = () => reject(new Error('Could not decode Game Lab animation PNG for Piskel: ' + animationName));
+            loadedImage.src = objectUrl;
+          });
+
+          if (image.width !== frameWidth * columns || image.height !== frameHeight * rows) {
+            throw new Error('Game Lab animation PNG dimensions changed while creating its Piskel companion: ' + animationName);
+          }
+
+          const maximumChunkWidth = 8192;
+          const maximumChunkPixels = 16777216;
+          const framesPerChunk = Math.floor(Math.min(
+            64,
+            maximumChunkWidth / frameWidth,
+            maximumChunkPixels / (frameWidth * frameHeight)
+          ));
+          if (framesPerChunk < 1) {
+            throw new Error('Game Lab animation frames are too large to package as a Piskel project: ' + animationName);
+          }
+
+          const chunks = [];
+          for (let frameOffset = 0; frameOffset < frameCount; frameOffset += framesPerChunk) {
+            const chunkFrameCount = Math.min(framesPerChunk, frameCount - frameOffset);
+            const canvas = document.createElement('canvas');
+            canvas.width = frameWidth * chunkFrameCount;
+            canvas.height = frameHeight;
+            const context = canvas.getContext('2d');
+            if (!context) {
+              throw new Error('Could not create a canvas for the Piskel companion: ' + animationName);
+            }
+
+            for (let chunkIndex = 0; chunkIndex < chunkFrameCount; chunkIndex++) {
+              const frameIndex = frameOffset + chunkIndex;
+              const sourceX = (frameIndex % columns) * frameWidth;
+              const sourceY = Math.floor(frameIndex / columns) * frameHeight;
+              context.drawImage(
+                image,
+                sourceX, sourceY, frameWidth, frameHeight,
+                chunkIndex * frameWidth, 0, frameWidth, frameHeight
+              );
+            }
+
+            const base64PNG = canvas.toDataURL('image/png');
+            if (!base64PNG || base64PNG === 'data:,') {
+              throw new Error('Could not encode a Piskel animation frame sheet: ' + animationName);
+            }
+
+            const layout = [];
+            for (let chunkIndex = 0; chunkIndex < chunkFrameCount; chunkIndex++) {
+              layout.push([frameOffset + chunkIndex]);
+            }
+            chunks.push({layout, base64PNG});
+          }
+
+          const layer = {
+            name: 'Layer 1',
+            opacity: 1,
+            frameCount,
+            chunks
+          };
+          const description = [
+            'Imported from Code.org Game Lab.',
+            'Original Game Lab playback: ' + (looping ? 'looping' : 'non-looping') + '.',
+            'Original frame delay: ' + frameDelay + ' draw cycles (converted from a 60 FPS game loop).'
+          ].join(' ');
+
+          return JSON.stringify({
+            modelVersion: 2,
+            piskel: {
+              name: animationName,
+              description,
+              fps,
+              height: frameHeight,
+              width: frameWidth,
+              layers: [JSON.stringify(layer)],
+              hiddenFrames: []
+            }
+          }, null, 2);
+        } finally {
+          URL.revokeObjectURL(objectUrl);
+        }
+      }
+
+      function createGameLabAnimationsScript(animationList) {
         const animationData = {};
         for (const key of animationList.orderedKeys) {
           const animation = animationList.propsByKey[key];
@@ -901,6 +1012,11 @@ function rewriteGameLabProjectAssetReferences(projectCode, projectId, assetPaths
               };
               animation.rootRelativePath = animationFile.archivePath;
               files.push({name:animationFile.archivePath, data:animationFile.data});
+              updateStatus('Creating Piskel companion for animation: ' + animation.name);
+              files.push({
+                name: 'animations/' + animation.name + '.piskel',
+                data: await createGameLabPiskelFile(animation, animationFile.data)
+              });
             }
           }
 
