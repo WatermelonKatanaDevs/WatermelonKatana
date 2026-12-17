@@ -12,22 +12,26 @@ window.preload = async function () {
   // scaler
   ;(function(){const element=document.getElementById("sketch");function rescale(){element.style["transform"]="scale("+(Math.min(window.innerWidth,window.innerHeight)/400)+")"}rescale();window.onresize=rescale;element.style["transform-origin"]="top left"})();;
 
-  var animations = window._ANIMATION_DATA_;
+  var animations = window._ANIMATION_DATA_ || {};
 
   p5Inst._predefinedSpriteAnimations = {};
   p5Inst._pauseSpriteAnimationsByDefault = false;
-  var animationListJSON = {"orderedKeys":Object.keys(animations),"propsByKey":animations};
-  var orderedKeys = animationListJSON.orderedKeys;
-  var allAnimationsSingleFrame = false;
-  orderedKeys.forEach(function (key) {
-    var props = animationListJSON.propsByKey[key];
-    var frameCount = allAnimationsSingleFrame ? 1 : props.frameCount;
+  Object.keys(animations).forEach(function (name) {
+    var compactProps = animations[name];
+    var props = {
+      name: name,
+      frameSize: compactProps.size,
+      frameCount: compactProps.frameLayout.x * compactProps.frameLayout.y,
+      looping: compactProps.looping,
+      frameDelay: compactProps.delay,
+      rootRelativePath: 'animations/' + name + '.png'
+    };
     var image = loadImage(props.rootRelativePath, function () {
       var spriteSheet = loadSpriteSheet(
         image,
         props.frameSize.x,
         props.frameSize.y,
-        frameCount
+        props.frameCount
       );
       p5Inst._predefinedSpriteAnimations[props.name] = loadAnimation(spriteSheet);
       p5Inst._predefinedSpriteAnimations[props.name].looping = props.looping;
