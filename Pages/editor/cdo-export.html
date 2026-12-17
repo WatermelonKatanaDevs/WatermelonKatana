@@ -317,8 +317,8 @@
           .replace(/[. ]+$/g, '')
           .trim()
           .slice(0, 120) || ('Code.org project ' + projectId);
-        const typeLabel = projectType === 'gamelab' ? 'Game Lab' : 'App Lab';
-        return safeName + ' - ' + typeLabel + '.zip';
+        if (projectType === 'gamelab') return safeName + '.zip';
+        return safeName + ' - App Lab.zip';
       }
 
       function inlineJson(value) {
