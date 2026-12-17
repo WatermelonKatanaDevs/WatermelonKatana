@@ -824,9 +824,7 @@ function rewriteGameLabProjectAssetReferences(projectCode, projectId, assetPaths
           }
 
           const frameSize = animation.frameSize;
-          const frameLayout = animation.exportFrameLayout;
-          if (!frameSize || !frameSize.x || !frameSize.y || !frameLayout ||
-              !frameLayout.x || !frameLayout.y) {
+          if (!frameSize || !frameSize.x || !frameSize.y) {
             throw new Error('Game Lab animation has invalid frame dimensions: ' + name);
           }
 
@@ -838,10 +836,6 @@ function rewriteGameLabProjectAssetReferences(projectCode, projectId, assetPaths
           animationData[name] = {
             frameSize: {x: frameSize.x, y: frameSize.y},
             frameCount,
-            frameLayout: {
-              x: frameLayout.x,
-              y: frameLayout.y
-            },
             looping: Boolean(animation.looping),
             delay: animation.frameDelay
           };
@@ -850,12 +844,9 @@ function rewriteGameLabProjectAssetReferences(projectCode, projectId, assetPaths
         const animationEntries = Object.entries(animationData).map(([name, animation]) => {
           const frameSize = '{ x: ' + JSON.stringify(animation.frameSize.x) +
             ', y: ' + JSON.stringify(animation.frameSize.y) + ' }';
-          const frameLayout = '{ x: ' + JSON.stringify(animation.frameLayout.x) +
-            ', y: ' + JSON.stringify(animation.frameLayout.y) + ' }';
           const properties = [
             '    frameSize: ' + frameSize,
             '    frameCount: ' + JSON.stringify(animation.frameCount),
-            '    frameLayout: ' + frameLayout,
             '    looping: ' + JSON.stringify(animation.looping)
           ];
           if (animation.delay !== undefined) {
