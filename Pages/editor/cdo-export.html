@@ -621,7 +621,7 @@
           fetchText('https://raw.githubusercontent.com/DragonFireGames/WatermelonKatana-Storage-Test/main/public/wkstorage.js')
         ]);
         files.push({ name: 'vendor/jquery-1.12.1.min.js', data: jquery });
-        files.push({ name: 'export-config.js', data: exportConfig });
+        files.push({ name: 'export-config.js', data: rewriteTurboWarpRuntimeText(exportConfig) });
         files.push({ name: 'wkstorage.js', data: storageLibrary });
         if (projectType === 'gamelab') {
           const runtimeFiles = await addTurboWarpFiles(files, GAME_LAB_RUNTIME_FILES, 'turbowarp/gamelab/');
