@@ -1274,26 +1274,24 @@ function rewriteGameLabProjectAssetReferences(projectCode, projectId, assetPaths
             { name: 'index.html', data: createGameLabHtml(projectId, channel.name) }
           );
         } else {
-          const sandboxSource = await fetchTurboWarpFile('dependencies/sandbox.js', false);
+          const [sandboxSource, jquery, exportConfig, storageLibrary] = await Promise.all([
+            fetchFirstAvailableText([CDO_EXPORTER_RAW_BASE + 'applab/sandbox.js'], 'the GitHub standalone App Lab sandbox'),
+            fetchText('https://code.jquery.com/jquery-1.12.1.min.js'),
+            fetchExportConfig(projectType, projectId),
+            fetchFirstAvailableText([CDO_EXPORTER_RAW_BASE + 'wkstorage.js'], 'the GitHub WatermelonKatana storage library')
+          ]);
           const standaloneSandbox = sandboxSource
             .replace('if (persist && inframe) {', 'if (persist && inframe && !window.__wkStandaloneExport) {')
             .replace('if (!inframe) {', 'if (!inframe || window.__wkStandaloneExport) {');
-          files.push({ name: 'turbowarp/sandbox.js', data: standaloneSandbox });
+          files.push(
+            { name: 'turbowarp/sandbox.js', data: standaloneSandbox },
+            { name: 'vendor/jquery-1.12.1.min.js', data: jquery },
+            { name: 'export-config.js', data: rewriteTurboWarpRuntimeText(exportConfig) },
+            { name: 'wkstorage.js', data: storageLibrary }
+          );
 
-          const [jquery, exportConfig, storageLibrary] = await Promise.all([
-            fetchText('https://code.jquery.com/jquery-1.12.1.min.js'),
-            fetchExportConfig(projectType, projectId),
-            fetchText('https://raw.githubusercontent.com/DragonFireGames/WatermelonKatana-Storage-Test/main/public/wkstorage.js')
-          ]);
-          files.push({ name: 'vendor/jquery-1.12.1.min.js', data: jquery });
-          files.push({ name: 'export-config.js', data: rewriteTurboWarpRuntimeText(exportConfig) });
-          files.push({ name: 'wkstorage.js', data: storageLibrary });
-
-          const runtimeFiles = await addTurboWarpFiles(files, APP_LAB_RUNTIME_FILES, 'turbowarp/applab/');
-          const cssFile = runtimeFiles.find(file => file.name === 'turbowarp/applab/CSS/applab.css');
-          if (cssFile) {
-            cssFile.data = new TextEncoder().encode(rewriteAppLabCss(new TextDecoder().decode(cssFile.data)));
-          }
+          updateStatus('Fetching the App Lab runtime and resources from GitHub…');
+          const runtimeFiles = await fetchAppLabRuntimeFiles(files);
 
           updateStatus('Preparing App Lab interface and icons…');
           const screenHtml = await renderAppLabScreen(runtimeProjectJson.html || '', runtimeFiles);
