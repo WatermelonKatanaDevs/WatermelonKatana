@@ -280,7 +280,7 @@
               }
 
               const encodedPath = filename.split('/').map(encodeURIComponent).join('/');
-              const soundUrl = CODE_ORG_BASE + '/api/v1/sound-library/' + encodedPath;
+              const soundUrl = CODE_ORG_BASE + '/api/v1/sound-library/' + filename;
               updateStatus('Downloading Code.org sound ' + (offset + batchIndex + 1) +
                 ' of ' + soundReferences.length + ': ' + filename);
 
