@@ -145,6 +145,43 @@
         return handle ? registerNativeFileHandle('directory', handle) : null;
       }
 
+      let pendingCdoImport = null;
+
+      async function importCdoArchive(payload) {
+        try {
+          if (!(payload?.blob instanceof Blob)) throw new Error('The CDO import did not contain a ZIP archive.');
+          const editorApi = window.__wkEditorBridge?.remote?.Editor?.EditorApp;
+          if (!editorApi?.importZip) throw new Error('The Editor ZIP import API is unavailable.');
+          await editorApi.importZip(payload.blob, payload.fileName || 'CDO Export.zip');
+          window.parent.postMessage({
+            type:'wk-cdo-import-result',
+            ok:true
+          }, window.location.origin);
+        } catch (error) {
+          const message = error?.message || String(error);
+          errorPanel.textContent = 'Unable to import the CDO export.\\n\\n' + message;
+          errorPanel.style.display = 'flex';
+          window.parent.postMessage({
+            type:'wk-cdo-import-result',
+            ok:false,
+            error:message
+          }, window.location.origin);
+          console.error('Unable to import CDO export:', error);
+        }
+      }
+
+      window.addEventListener('message', event => {
+        if (event.source !== window.parent || event.origin !== window.location.origin) return;
+        if (event.data?.type !== 'wk-cdo-import-zip') return;
+        if (!(event.data.blob instanceof Blob)) return;
+        const payload = {
+          blob:event.data.blob,
+          fileName:String(event.data.fileName || 'CDO Export.zip')
+        };
+        if (!window.__wkEditorBridge) pendingCdoImport = payload;
+        else void importCdoArchive(payload);
+      });
+
       const host = {
         getFilePickerSupport() {
           return getNativeFilePickerSupport();
@@ -307,6 +344,11 @@
           });
           window.__wkEditorBridge = bridge;
           window.dispatchEvent(new CustomEvent('editorhostready', {detail:{bridge}}));
+          if (pendingCdoImport) {
+            const pendingImport = pendingCdoImport;
+            pendingCdoImport = null;
+            void importCdoArchive(pendingImport);
+          }
         } catch (error) {
           console.error('Unable to connect to the WatermelonKatana editor:', error);
           errorPanel.textContent = 'Unable to connect to the Editor.\n\n' + (error?.message || String(error));
