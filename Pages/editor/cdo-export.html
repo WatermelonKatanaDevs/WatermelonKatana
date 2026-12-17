@@ -322,16 +322,29 @@
         return new Blob([...localChunks, ...centralChunks, endRecord], { type: 'application/zip' });
       }
 
+      function rewriteTurboWarpRuntimeText(source) {
+        return source
+          .replace(/(["'])\/media\?u=/g, '$1https://proxy.watermelonkatana.workers.dev/?url=')
+          .replace(/(["'])\/(blockly|fonts|assets|shared|script_assets|level_starter_assets)\//g, '$1https://studio.code.org/$2/');
+      }
+
       async function fetchTurboWarpFile(path, binary = true) {
         const url = TURBOWARP_RAW_BASE + path;
         return binary ? fetchBinary(url) : fetchText(url);
       }
 
       async function addTurboWarpFiles(files, paths, destinationRoot) {
-        const loaded = await Promise.all(paths.map(async path => ({
-          name: destinationRoot + path.replace(/^dependencies\/(?:applab|gamelab)\//, ''),
-          data: await fetchTurboWarpFile(path, true)
-        })));
+        const loaded = await Promise.all(paths.map(async path => {
+          let data = await fetchTurboWarpFile(path, true);
+          if (path === 'dependencies/applab/applab-api.js' ||
+              path === 'dependencies/gamelab/gamelab-api.js') {
+            data = new TextEncoder().encode(rewriteTurboWarpRuntimeText(new TextDecoder().decode(data)));
+          }
+          return {
+            name: destinationRoot + path.replace(/^dependencies\/(?:applab|gamelab)\//, ''),
+            data
+          };
+        }));
         files.push(...loaded);
         return loaded;
       }
@@ -472,7 +485,7 @@
           '    readRecordsSync: {value:function(table,onSuccess,onError){try{if(typeof table!=="string")throw new Error("Invalid table");success.call(onSuccess,api("read_records","GET",{table_name:table,is_shared_table:false}));}catch(error){failure.call(onError,error);}},writable:false},',
           '    updateRecordSync: {value:function(table,record,onSuccess,onError){try{if(typeof table!=="string"||!record||!Number.isInteger(record.id)||record.id<0)throw new Error("Invalid record");success.call(onSuccess,api("update_record","PUT",{table_name:table,record_id:record.id,record_json:JSON.stringify(record)}));}catch(error){failure.call(onError,error);}},writable:false},',
           '    deleteRecordSync: {value:function(table,record,onSuccess,onError){try{if(typeof table!=="string"||!record||!Number.isInteger(record.id)||record.id<0)throw new Error("Invalid record");success.call(onSuccess,api("delete_record","DELETE",{table_name:table,record_id:record.id}));}catch(error){failure.call(onError,error);}},writable:false},',
-          '    startWebRequestSync: {value:function(url,onSuccess,onError){var request=new XMLHttpRequest();request.onreadystatechange=function(){if(request.readyState===4){if(request.status>=200&&request.status<400)success.call(onSuccess,request.responseText);else failure.call(onError,new Error("Request failed: "+request.status));}};request.onerror=function(){failure.call(onError,request);};request.open("GET","/xhr?u="+encodeURIComponent(url),true);request.send();},writable:false}',
+          '    startWebRequestSync: {value:function(url,onSuccess,onError){var request=new XMLHttpRequest();request.onreadystatechange=function(){if(request.readyState===4){if(request.status>=200&&request.status<400)success.call(onSuccess,request.responseText);else failure.call(onError,new Error("Request failed: "+request.status));}};request.onerror=function(){failure.call(onError,request);};request.open("GET","https://proxy.watermelonkatana.workers.dev/?url="+encodeURIComponent(url),true);request.send();},writable:false}',
           '  });',
           '  setProperty("BBA1E1582A51E627F185162F66A03477", "image", "icon://fa-search");',
           '  setTimeout(function(){var iconPrimer=document.getElementById("BBA1E1582A51E627F185162F66A03477");if(iconPrimer)iconPrimer.remove();},3000);',
