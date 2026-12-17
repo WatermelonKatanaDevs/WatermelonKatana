@@ -325,6 +325,7 @@
       function rewriteTurboWarpRuntimeText(source) {
         return source
           .replace(/(["'])\/media\?u=/g, '$1https://proxy.watermelonkatana.workers.dev/?url=')
+          .replace(/(["'])\/xhr\?u=/g, '$1https://proxy.watermelonkatana.workers.dev/?url=')
           .replace(/(["'])\/(blockly|fonts|assets|shared|script_assets|level_starter_assets)\//g, '$1https://studio.code.org/$2/');
       }
 
