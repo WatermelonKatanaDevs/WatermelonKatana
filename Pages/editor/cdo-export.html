@@ -688,10 +688,30 @@ function rewriteGameLabProjectAssetReferences(projectCode, projectId, assetPaths
           if (!animation) {
             throw new Error('Animation metadata is missing for key: ' + key);
           }
-          const exportableAnimation = {...animation};
-          delete exportableAnimation.blob;
-          delete exportableAnimation.dataURI;
-          animationData[key] = exportableAnimation;
+          const name = String(animation.name || '').trim();
+          if (!/^[a-z0-9_-]{1,128}$/i.test(name)) {
+            throw new Error('Code.org returned an invalid Game Lab animation name: ' + name);
+          }
+          if (Object.prototype.hasOwnProperty.call(animationData, name)) {
+            throw new Error('Code.org returned duplicate Game Lab animation names: ' + name);
+          }
+
+          const frameSize = animation.frameSize;
+          const sourceSize = animation.sourceSize;
+          if (!frameSize || !sourceSize || !frameSize.x || !frameSize.y ||
+              sourceSize.x % frameSize.x !== 0 || sourceSize.y % frameSize.y !== 0) {
+            throw new Error('Game Lab animation has invalid frame dimensions: ' + name);
+          }
+
+          animationData[name] = {
+            size: {x: frameSize.x, y: frameSize.y},
+            frameLayout: {
+              x: sourceSize.x / frameSize.x,
+              y: sourceSize.y / frameSize.y
+            },
+            looping: Boolean(animation.looping),
+            delay: animation.frameDelay
+          };
         }
 
         const formattedAnimationJson = JSON.stringify(animationData, null, 2).replace(/</g, '\\u003c');
@@ -816,19 +836,20 @@ function rewriteGameLabProjectAssetReferences(projectCode, projectId, assetPaths
           for (let offset = 0; offset < animationList.orderedKeys.length; offset += 8) {
             const batchKeys = animationList.orderedKeys.slice(offset, offset + 8);
             const animationFiles = await Promise.all(batchKeys.map(async (key, batchIndex) => {
-              if (!/^[a-z0-9_-]{1,128}$/i.test(String(key))) {
-                throw new Error('Code.org returned an invalid Game Lab animation key: ' + key);
-              }
-
               const animation = animationList.propsByKey[key];
               if (!animation) {
                 throw new Error('Animation metadata is missing for key: ' + key);
               }
 
+              const animationName = String(animation.name || '').trim();
+              if (!/^[a-z0-9_-]{1,128}$/i.test(animationName)) {
+                throw new Error('Code.org returned an invalid Game Lab animation name: ' + animationName);
+              }
+
               const sourceUrl = animation.sourceUrl
                 ? new URL(animation.sourceUrl, CODE_ORG_BASE + '/').href
                 : CODE_ORG_BASE + '/v3/animations/' + encodeURIComponent(projectId) + '/' + encodeURIComponent(key) + '.png';
-              const archivePath = 'animations/' + key + '.png';
+              const archivePath = 'animations/' + animationName + '.png';
               if (animationPaths.has(archivePath)) {
                 throw new Error('Code.org returned a duplicate Game Lab animation key: ' + key);
               }
