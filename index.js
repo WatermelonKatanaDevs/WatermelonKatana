@@ -251,7 +251,7 @@ app.get("/editor", makeFormToken, async (req, res) => {
 app.get("/editor/project/:id/deployment", checkAuth, async (req, res) => {
   try {
     const project = await Projects.findOne({ _id: req.params.id });
-    if (!project || !project.editorProject || !project.editorRepository) return res.status(404).sendFile(cldir + "/404.html");
+    if (!project) return res.status(404).sendFile(cldir + "/404.html");
     const tok = res.locals.userToken;
     const viewer = tok ? await Users.findOne({ _id: String(tok.id) }) : null;
     const owner = !!tok && (project.posterId === tok.id || isadmin(tok.role));
@@ -317,6 +317,14 @@ app.get("/editor/project/:id", checkAuth, async (req, res) => {
     if (project.hidden && !owner) return res.status(404).sendFile(cldir + "/404.html");
     if (project.privateRecipients?.length && !owner && !(tok && project.privateRecipients.includes(tok.id))) return sendEditorForbidden(res);
     if (project.mature && !owner && !viewer?.mature) return sendEditorForbidden(res);
+    if (project.platform === "cdo") {
+      const codeOrgUrl = String(project.link || "").trim();
+      if (!/^https?:\\/\\/studio\\.code\\.org\\/projects\\/(?:applab|gamelab)\\/[^/?#]+(?:[?#].*)?$/i.test(codeOrgUrl)) {
+        return res.status(400).send("This Code.org project has an invalid project URL.");
+      }
+      return res.redirect("/editor/cdo-export?url=" + encodeURIComponent(codeOrgUrl));
+    }
+    if (!project.editorProject || !project.editorRepository) return res.status(404).sendFile(cldir + "/404.html");
     const deployment = project.editorDeployment || {};
     const params = new URLSearchParams({
       github: String(project.editorRepository),
