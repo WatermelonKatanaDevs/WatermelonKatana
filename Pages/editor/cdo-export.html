@@ -176,6 +176,21 @@
         return new Uint8Array(await response.arrayBuffer());
       }
 
+      function getPngDimensions(imageData) {
+        if (!(imageData instanceof Uint8Array) || imageData.length < 24 ||
+            imageData[0] !== 0x89 || imageData[1] !== 0x50 ||
+            imageData[2] !== 0x4e || imageData[3] !== 0x47) {
+          throw new Error('Code.org returned an invalid PNG animation image.');
+        }
+        const readUint32 = offset => (
+          imageData[offset] * 0x1000000 +
+          (imageData[offset + 1] << 16) +
+          (imageData[offset + 2] << 8) +
+          imageData[offset + 3]
+        );
+        return {width: readUint32(16), height: readUint32(20)};
+      }
+
       function normalizeProjectAssetFilename(value) {
         const filename = String(value || '');
         if (!filename || filename.startsWith('/') || filename.includes('\\') || filename.includes('\0') || /^[a-z]:/i.test(filename)) {
@@ -697,17 +712,17 @@ function rewriteGameLabProjectAssetReferences(projectCode, projectId, assetPaths
           }
 
           const frameSize = animation.frameSize;
-          const sourceSize = animation.sourceSize;
-          if (!frameSize || !sourceSize || !frameSize.x || !frameSize.y ||
-              sourceSize.x % frameSize.x !== 0 || sourceSize.y % frameSize.y !== 0) {
+          const frameLayout = animation.exportFrameLayout;
+          if (!frameSize || !frameSize.x || !frameSize.y || !frameLayout ||
+              !frameLayout.x || !frameLayout.y) {
             throw new Error('Game Lab animation has invalid frame dimensions: ' + name);
           }
 
           animationData[name] = {
             size: {x: frameSize.x, y: frameSize.y},
             frameLayout: {
-              x: sourceSize.x / frameSize.x,
-              y: sourceSize.y / frameSize.y
+              x: frameLayout.x,
+              y: frameLayout.y
             },
             looping: Boolean(animation.looping),
             delay: animation.frameDelay
@@ -865,7 +880,20 @@ function rewriteGameLabProjectAssetReferences(projectCode, projectId, assetPaths
             }));
 
             for (const animationFile of animationFiles) {
-              animationList.propsByKey[animationFile.key].rootRelativePath = animationFile.archivePath;
+              const animation = animationList.propsByKey[animationFile.key];
+              const frameSize = animation.frameSize;
+              const imageDimensions = getPngDimensions(animationFile.data);
+              if (!frameSize || !Number.isFinite(Number(frameSize.x)) ||
+                  !Number.isFinite(Number(frameSize.y)) || Number(frameSize.x) <= 0 ||
+                  Number(frameSize.y) <= 0 || imageDimensions.width % Number(frameSize.x) !== 0 ||
+                  imageDimensions.height % Number(frameSize.y) !== 0) {
+                throw new Error('Game Lab animation image dimensions do not match its frame size: ' + animation.name);
+              }
+              animation.exportFrameLayout = {
+                x: imageDimensions.width / Number(frameSize.x),
+                y: imageDimensions.height / Number(frameSize.y)
+              };
+              animation.rootRelativePath = animationFile.archivePath;
               files.push({name:animationFile.archivePath, data:animationFile.data});
             }
           }
