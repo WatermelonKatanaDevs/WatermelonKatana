@@ -201,7 +201,7 @@
         for (let index = 0; index < assetList.length; index++) {
           const asset = assetList[index];
           const filename = String(asset?.filename || '');
-          if (!filename || filename.includes('/') || filename.includes('\\\\') || filename === '.' || filename === '..') {
+          if (!filename || filename.includes('/') || filename.includes('\\') || filename === '.' || filename === '..') {
             throw new Error('Code.org returned an invalid asset filename: ' + filename);
           }
 
@@ -248,8 +248,8 @@
       function createProjectArchiveName(projectName, projectType, projectId) {
         const safeName = String(projectName || (projectType + ' project ' + projectId))
           .normalize('NFKC')
-          .replace(/[\\\\/:*?"<>|\\x00-\\x1f]/g, '-')
-          .replace(/\\s+/g, ' ')
+          .replace(/[\\\/:*?"<>|\x00-\x1f]/g, '-')
+          .replace(/\s+/g, ' ')
           .replace(/[. ]+$/g, '')
           .trim()
           .slice(0, 120) || ('Code.org project ' + projectId);
