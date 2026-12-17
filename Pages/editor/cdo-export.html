@@ -111,12 +111,6 @@
         'dependencies/applab/fa-solid-900.woff2',
         'dependencies/applab/fa-v4compatibility.woff2'
       ];
-      const GAME_LAB_RUNTIME_FILES = [
-        'dependencies/gamelab/gamelab-api.js',
-        'dependencies/gamelab/gamelab.css',
-        'dependencies/gamelab/p5.js',
-        'dependencies/gamelab/p5.play.js'
-      ];
       const CRC32_TABLE = (() => {
         const table = new Uint32Array(256);
         for (let index = 0; index < 256; index++) {
@@ -563,10 +557,6 @@
 
         files.push(...loaded);
         return loaded;
-      }
-
-      function updateGameLabRuntimeStatus() {
-        // Kept as a separate callback target so this helper remains easy to extend.
       }
 
       async function fetchExportConfig(projectType, projectId) {
