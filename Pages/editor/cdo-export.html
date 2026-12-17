@@ -721,23 +721,32 @@
           const archive = await buildProjectZip(projectId, message => {
             statusPanel.textContent = message;
           });
-          window.addEventListener('message', event => {
-            if (event.source !== editorFrame.contentWindow || event.origin !== location.origin) return;
-            if (event.data?.type !== 'wk-cdo-import-result') return;
-            if (event.data.ok) {
+          editorFrame.addEventListener('load', async () => {
+            try {
+              const editorWindow = editorFrame.contentWindow;
+              if (!editorWindow || editorWindow.location.origin !== location.origin) {
+                throw new Error('The Editor did not open on the expected origin.');
+              }
+
+              const editorApp = editorWindow.EditorApp;
+              if (!editorApp) throw new Error('The Editor application API is unavailable.');
+              if (!editorApp.ready) throw new Error('The Editor startup readiness promise is unavailable.');
+              await editorApp.ready;
+
+              if (typeof editorApp.importZip !== 'function') {
+                throw new Error('The Editor ZIP import API is unavailable.');
+              }
+
+              const projectFile = new editorWindow.File([archive], 'CDO Export.zip', {
+                type:'application/zip'
+              });
+              await editorApp.importZip(projectFile, projectFile.name);
               statusPanel.textContent = 'Project imported into the Editor.';
               statusPanel.hidden = true;
-            } else {
-              statusPanel.textContent = 'The Editor opened, but the ZIP could not be imported: ' + String(event.data.error || 'Unknown error');
+            } catch (error) {
+              showForm('The Editor opened, but the ZIP could not be imported: ' +
+                (error?.message || String(error)), rawInput);
             }
-          });
-
-          editorFrame.addEventListener('load', () => {
-            editorFrame.contentWindow.postMessage({
-              type:'wk-cdo-import-zip',
-              fileName:'CDO Export.zip',
-              blob:archive
-            }, location.origin);
           }, {once:true});
           editorFrame.hidden = false;
           editorFrame.src = '/editor';
