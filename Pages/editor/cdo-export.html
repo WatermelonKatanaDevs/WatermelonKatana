@@ -689,7 +689,7 @@ function rewriteGameLabProjectAssetReferences(projectCode, projectId, assetPaths
             throw new Error('Animation metadata is missing for key: ' + key);
           }
           const name = String(animation.name || '').trim();
-          if (!name || name.length > 128 || name === '.' || name === '..' || name.includes('/') || name.includes('\\\\') || /[\x00-\x1f]/.test(name)) {
+          if (!name || name.length > 128 || name === '.' || name === '..' || name.includes('/') || name.indexOf(String.fromCharCode(92)) !== -1 || /[\x00-\x1f]/.test(name)) {
             throw new Error('Code.org returned an invalid Game Lab animation name: ' + name);
           }
           if (Object.prototype.hasOwnProperty.call(animationData, name)) {
@@ -842,7 +842,7 @@ function rewriteGameLabProjectAssetReferences(projectCode, projectId, assetPaths
               }
 
               const animationName = String(animation.name || '').trim();
-              if (!animationName || animationName.length > 128 || animationName === '.' || animationName === '..' || animationName.includes('/') || animationName.includes('\\\\') || /[\x00-\x1f]/.test(animationName)) {
+              if (!animationName || animationName.length > 128 || animationName === '.' || animationName === '..' || animationName.includes('/') || animationName.indexOf(String.fromCharCode(92)) !== -1 || /[\x00-\x1f]/.test(animationName)) {
                 throw new Error('Code.org returned an invalid Game Lab animation name: ' + animationName);
               }
 
