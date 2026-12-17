@@ -540,22 +540,34 @@
         );
       }
 
-      async function fetchAppLabRuntimeFiles(files) {
+      async function fetchAppLabRuntimeFiles(files, updateStatus) {
         const apiPartPaths = Array.from({length:APP_LAB_API_PART_COUNT}, (_, index) =>
           'applab/runtime/applab-api.part-' + String(index).padStart(2, '0') + '.js'
         );
-        const [apiParts, runtimeAssets] = await Promise.all([
-          Promise.all(apiPartPaths.map((runtimePath, index) =>
+        const apiParts = [];
+        const batchSize = 6;
+        for (let offset = 0; offset < apiPartPaths.length; offset += batchSize) {
+          const batch = apiPartPaths.slice(offset, offset + batchSize);
+          updateStatus('Downloading App Lab runtime bundle (' +
+            Math.min(offset + batch.length, apiPartPaths.length) + ' of ' + apiPartPaths.length + ')…');
+          const loadedParts = await Promise.all(batch.map((runtimePath, batchIndex) =>
             fetchFirstAvailableText(
               [CDO_EXPORTER_RAW_BASE + runtimePath],
-              'the GitHub App Lab runtime bundle part ' + (index + 1) + ' of ' + APP_LAB_API_PART_COUNT
+              'the GitHub App Lab runtime bundle part ' + (offset + batchIndex + 1) + ' of ' + APP_LAB_API_PART_COUNT
             )
-          )),
-          Promise.all(APP_LAB_RUNTIME_FILES.map(async relativePath => ({
+          ));
+          apiParts.push(...loadedParts);
+        }
+
+        const runtimeAssets = [];
+        for (let offset = 0; offset < APP_LAB_RUNTIME_FILES.length; offset += batchSize) {
+          const batch = APP_LAB_RUNTIME_FILES.slice(offset, offset + batchSize);
+          const loadedAssets = await Promise.all(batch.map(async relativePath => ({
             relativePath,
             data: await fetchBinary(CDO_EXPORTER_RAW_BASE + 'applab/' + relativePath)
-          })))
-        ]);
+          })));
+          runtimeAssets.push(...loadedAssets);
+        }
 
         const apiSource = apiParts.join('');
         if (!apiSource.includes('window.APP_OPTIONS') || !apiSource.includes('window.Applab')) {
@@ -1276,7 +1288,7 @@ function rewriteGameLabProjectAssetReferences(projectCode, projectId, assetPaths
           );
 
           updateStatus('Fetching the App Lab runtime and resources from GitHub…');
-          const runtimeFiles = await fetchAppLabRuntimeFiles(files);
+          const runtimeFiles = await fetchAppLabRuntimeFiles(files, updateStatus);
 
           updateStatus('Preparing App Lab interface and icons…');
           const screenHtml = await renderAppLabScreen(runtimeProjectJson.html || '', runtimeFiles);
