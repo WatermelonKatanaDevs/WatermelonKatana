@@ -87,6 +87,7 @@
       const TURBOWARP_RAW_BASE = 'https://raw.githubusercontent.com/WatermelonKatanaDevs/TurboWarp/main/';
       const WATERMELON_RAW_BASE = 'https://raw.githubusercontent.com/WatermelonKatanaDevs/WatermelonKatana/main/';
       const GAME_LAB_CODE_RUNNER_PATH = 'Pages/editor/cdo-runtime/gamelab/code-runner.js';
+      const SOUND_LIBRARY_REFERENCE_PATTERN = /\\bsound:\\/\\/[-A-Z0-9+&@#\\/%?=~_|!:,.;]*[-A-Z0-9+&@#\\/%=~_|]/gi;
       const CODE_ORG_BASE = 'https://studio.code.org';
       const FONT_AWESOME_EXPORTER_PATH = 'cdo-expo/ale.js';
       const APP_LAB_RUNTIME_FILES = [
@@ -259,6 +260,53 @@
         }
 
         return value;
+      }
+
+      function fetchGameLabSoundAssets(projectCode, files, projectAssetPaths, updateStatus) {
+        const soundReferences = [...new Set(projectCode.match(SOUND_LIBRARY_REFERENCE_PATTERN) || [])];
+        const soundAssetPaths = new Map();
+        const occupiedPaths = new Set(files.map(file => file.name));
+        const batchSize = 6;
+
+        return (async function downloadSoundAssets() {
+          for (let offset = 0; offset < soundReferences.length; offset += batchSize) {
+            const batch = soundReferences.slice(offset, offset + batchSize);
+            const downloads = await Promise.all(batch.map(async (soundReference, batchIndex) => {
+              const filename = normalizeProjectAssetFilename(soundReference.slice('sound://'.length));
+              const archivePath = 'assets/' + filename;
+
+              if (projectAssetPaths.has(filename) || occupiedPaths.has(archivePath)) {
+                throw new Error('A project asset conflicts with a Code.org sound-library asset: ' + filename);
+              }
+
+              const encodedPath = filename.split('/').map(encodeURIComponent).join('/');
+              const soundUrl = CODE_ORG_BASE + '/api/v1/sound-library/' + encodedPath;
+              updateStatus('Downloading Code.org sound ' + (offset + batchIndex + 1) +
+                ' of ' + soundReferences.length + ': ' + filename);
+
+              return {
+                soundReference,
+                archivePath,
+                data: await fetchBinary(soundUrl)
+              };
+            }));
+
+            for (const download of downloads) {
+              occupiedPaths.add(download.archivePath);
+              files.push({name:download.archivePath, data:download.data});
+              soundAssetPaths.set(download.soundReference, download.archivePath);
+            }
+          }
+
+          return soundAssetPaths;
+        })();
+      }
+
+      function rewriteGameLabSoundReferences(projectCode, soundAssetPaths) {
+        return projectCode.replace(
+          SOUND_LIBRARY_REFERENCE_PATTERN,
+          soundReference => soundAssetPaths.get(soundReference) || soundReference
+        );
       }
 
             function createProjectArchiveName(projectName, projectType, projectId) {
@@ -777,9 +825,18 @@
             }
           }
 
+          const projectCode = wrapLibraries(runtimeProjectJson);
+          const soundAssetPaths = await fetchGameLabSoundAssets(
+            projectCode,
+            files,
+            projectAssetPaths,
+            updateStatus
+          );
+          const rewrittenProjectCode = rewriteGameLabSoundReferences(projectCode, soundAssetPaths);
+
           files.push(
             { name: 'animations.js', data: createGameLabAnimationsScript(animationList) },
-            { name: 'code.js', data: wrapLibraries(runtimeProjectJson) },
+            { name: 'code.js', data: rewrittenProjectCode },
             { name: 'index.html', data: createGameLabHtml(projectId, channel.name) }
           );
         } else {
