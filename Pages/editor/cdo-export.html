@@ -696,7 +696,6 @@
 
       function createAppLabHtml(projectId, projectName, projectJson, screenHtml) {
         const safeId = inlineJson(projectId);
-        const projectCode = inlineJson(wrapLibraries(projectJson));
         const arrayPolyfills = getArrayPolyfillSource();
         const title = escapeHtml(projectName || 'Code.org App Lab project');
         const injectScript = [
@@ -728,7 +727,7 @@
           '  setTimeout(function(){var iconPrimer=document.getElementById("BBA1E1582A51E627F185162F66A03477");if(iconPrimer)iconPrimer.remove();},3000);',
           '  var userPromise = window.turbowarphost || Promise.resolve({});',
           '  userPromise.then(function(host){if(host&&host.userid)return host.userid;if(typeof window.getUserId==="function")return window.getUserId();return localStorage.userId||"wk-anonymous";})',
-          '    .then(function(userId){localStorage.userId=userId;var script=document.createElement("script");script.textContent=' + projectCode + ';document.body.appendChild(script);',
+          '    .then(function(userId){localStorage.userId=userId;var script=document.createElement("script");script.src="./code.js";document.body.appendChild(script);',
           '      var element=document.getElementById("divApplab");var width="320px",height="450px",scaling;',
           '      function rescale(){scaling="scale("+(window.innerHeight/450)+")";if(element.style.width===width&&element.style.height===height)element.style.transform=scaling;}',
           '      rescale();window.addEventListener("resize",rescale);element.style.transformOrigin="top left";',
@@ -1159,7 +1158,10 @@ function rewriteGameLabProjectAssetReferences(projectCode, projectId, assetPaths
 
           updateStatus('Preparing App Lab interface and icons…');
           const screenHtml = await renderAppLabScreen(runtimeProjectJson.html || '', runtimeFiles);
-          files.push({ name: 'index.html', data: createAppLabHtml(projectId, channel.name, runtimeProjectJson, screenHtml) });
+          files.push(
+            { name: 'code.js', data: wrapLibraries(runtimeProjectJson) },
+            { name: 'index.html', data: createAppLabHtml(projectId, channel.name, runtimeProjectJson, screenHtml) }
+          );
         }
 
         if (!files.some(file => file.name === 'index.html')) throw new Error('The exporter did not generate an index.html file.');
