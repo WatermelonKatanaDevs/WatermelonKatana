@@ -718,8 +718,14 @@ function rewriteGameLabProjectAssetReferences(projectCode, projectId, assetPaths
             throw new Error('Game Lab animation has invalid frame dimensions: ' + name);
           }
 
+          const frameCount = Number(animation.frameCount);
+          if (!Number.isInteger(frameCount) || frameCount < 1) {
+            throw new Error('Game Lab animation has an invalid frame count: ' + name);
+          }
+
           animationData[name] = {
-            size: {x: frameSize.x, y: frameSize.y},
+            frameSize: {x: frameSize.x, y: frameSize.y},
+            frameCount,
             frameLayout: {
               x: frameLayout.x,
               y: frameLayout.y
