@@ -331,6 +331,7 @@
           .replace(/\s+/g, ' ')
           .replace(/[. ]+$/g, '')
           .trim()
+          .replace(/(?:\.zip)+$/gi, '')
           .slice(0, 120) || ('Code.org project ' + projectId);
         if (projectType === 'gamelab') return safeName + '.zip';
         return safeName + ' - App Lab.zip';
