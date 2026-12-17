@@ -668,7 +668,10 @@
           if (!animation) {
             throw new Error('Animation metadata is missing for key: ' + key);
           }
-          animationData[key] = animation;
+          const exportableAnimation = {...animation};
+          delete exportableAnimation.blob;
+          delete exportableAnimation.dataURI;
+          animationData[key] = exportableAnimation;
         }
 
         return 'window._ANIMATION_DATA_ = ' + inlineJson(animationData) + ';';
