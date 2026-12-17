@@ -91,7 +91,6 @@
         return match[1];
       }
 
-      const TURBOWARP_RAW_BASE = 'https://raw.githubusercontent.com/WatermelonKatanaDevs/TurboWarp/main/';
       const CDO_EXPORTER_RAW_BASE = 'https://raw.githubusercontent.com/WatermelonKatanaDevs/cdo-exporter/main/';
       const EDITOR_CONFIG = JSON.stringify({
         serverType: 'node',
@@ -141,7 +140,6 @@
       };
       const SOUND_LIBRARY_REFERENCE_PATTERN = new RegExp('\\bsound://[-A-Z0-9+&@#/%?=~_|!:,.;]*[-A-Z0-9+&@#/%=~_|]', 'gi');
       const CODE_ORG_BASE = 'https://studio.code.org';
-      const FONT_AWESOME_EXPORTER_PATH = 'cdo-expo/ale.js';
       const APP_LAB_API_PART_COUNT = 32;
       const APP_LAB_RUNTIME_FILES = [
         'CSS/applab.css',
@@ -523,27 +521,6 @@
           .replace(/(["'])\/(blockly|fonts|assets|shared|script_assets|level_starter_assets)\//g, '$1https://studio.code.org/$2/');
       }
 
-      async function fetchTurboWarpFile(path, binary = true) {
-        const url = TURBOWARP_RAW_BASE + path;
-        return binary ? fetchBinary(url) : fetchText(url);
-      }
-
-      async function addTurboWarpFiles(files, paths, destinationRoot) {
-        const loaded = await Promise.all(paths.map(async path => {
-          let data = await fetchTurboWarpFile(path, true);
-          if (path === 'dependencies/applab/applab-api.js' ||
-              path === 'dependencies/gamelab/gamelab-api.js') {
-            data = new TextEncoder().encode(rewriteTurboWarpRuntimeText(new TextDecoder().decode(data)));
-          }
-          return {
-            name: destinationRoot + path.replace(/^dependencies\/(?:applab|gamelab)\//, ''),
-            data
-          };
-        }));
-        files.push(...loaded);
-        return loaded;
-      }
-
       async function fetchFirstAvailableText(urls, description) {
         const errors = [];
         for (const url of urls) {
@@ -643,10 +620,13 @@
       }
 
       async function getFontAwesomeMap() {
-        const exporterSource = await fetchTurboWarpFile(FONT_AWESOME_EXPORTER_PATH, false);
+        const exporterSource = await fetchFirstAvailableText(
+          [CDO_EXPORTER_RAW_BASE + 'applab/ale.js'],
+          'the GitHub App Lab Font Awesome icon map'
+        );
         const start = exporterSource.indexOf('const unicode = {');
         const end = exporterSource.indexOf('};', start);
-        if (start < 0 || end < 0) throw new Error('Could not read the FontAwesome icon map from TurboWarp.');
+        if (start < 0 || end < 0) throw new Error('Could not read the FontAwesome icon map from cdo-exporter.');
 
         const objectSource = exporterSource.slice(start + 'const unicode = {'.length, end);
         const unicodeMap = {};
