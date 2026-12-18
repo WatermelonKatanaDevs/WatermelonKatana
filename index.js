@@ -4,6 +4,7 @@
 const express = require("express");
 const compression = require("compression");
 const fs = require("fs");
+const path = require("path");
 const cookieParser = require("cookie-parser");
 const RateLimit = require("express-rate-limit");
 const device = require('express-device');
@@ -135,7 +136,31 @@ app.use((req, res, next) => {
 /**
  * Serve static files from the Client directory
  */
-app.use(express.static(__dirname + "/Assets"));
+//app.use(express.static(__dirname + "/Assets"));
+const assetsDir = path.join(__dirname, "Assets");
+const cdnBase = "https://cdn.jsdelivr.net/gh/WatermelonKatanaDevs/WatermelonKatana/";
+
+app.use((req, res, next) => {
+  if (req.method !== "GET" && req.method !== "HEAD") return next();
+
+  // Prevent directory traversal (e.g., /../index.js)
+  const safePath = path.normalize(req.path).replace(/^(\.\.(\/|\\|$))+/, "");
+  const localFile = path.join(assetsDir, safePath);
+
+  if (!localFile.startsWith(assetsDir)) return next();
+
+  fs.stat(localFile, (err, stats) => {
+    if (err || !stats.isFile()) {
+      return next(); // File doesn't exist locally; pass to the next route/404 handler
+    }
+
+    // Preserve query strings (e.g., ?v=1.2) while redirecting to the CDN
+    const queryIndex = req.originalUrl.indexOf("?");
+    const search = queryIndex !== -1 ? req.originalUrl.slice(queryIndex) : "";
+
+    res.redirect(302, cdnBase + req.path + search);
+  });
+});
 
 /**
  * Initialize TurboWarp with static dependencies
@@ -427,7 +452,7 @@ app.get("/project/:id/delete", userAuth, (req, res) => res.redirect("/api/projec
 // The Editor is hosted independently; /editor routes above embed its configured URL.
 
 // Add Editor static files for local deployments; hosted routes above use the configured remote Editor.
-app.use("/editor", express.static(__dirname + "/Editor"));
+//app.use("/editor", express.static(__dirname + "/Editor"));
 
 // Authors
 app.get("/authors", (req, res) => { res.sendFile(cldir + "/authors.html") });
