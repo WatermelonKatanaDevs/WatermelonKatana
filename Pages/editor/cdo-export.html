@@ -103,36 +103,68 @@
         errorPanel.textContent = message || '';
       }
 
+      function withTimeout(promise, timeoutMs, message) {
+        return new Promise((resolve, reject) => {
+          const timeoutId = setTimeout(() => reject(new Error(message)), timeoutMs);
+          Promise.resolve(promise).then(
+            value => {
+              clearTimeout(timeoutId);
+              resolve(value);
+            },
+            error => {
+              clearTimeout(timeoutId);
+              reject(error);
+            }
+          );
+        });
+      }
+
       async function waitForEditorImportApi(timeoutMs = 60000) {
         const deadline = Date.now() + timeoutMs;
         let lastError;
 
         while (Date.now() < deadline) {
           try {
+            // __wkEditorBridge is created by the WatermelonKatana host page
+            // inside editorFrame, not by the nested Editor application frame.
             const bridge = editorFrame.contentWindow?.__wkEditorBridge;
             const remoteEditor = bridge?.remote?.Editor;
-            if (remoteEditor && typeof remoteEditor.$get === 'function') {
-              const editorApi = await remoteEditor.$get('EditorApp');
-              if (editorApi && typeof editorApi.$get === 'function' && typeof editorApi.$has === 'function') {
-                const [importZip, hasReadySignal] = await Promise.all([
-                  editorApi.$get('importZip'),
-                  editorApi.$has('ready')
-                ]);
-                if (typeof importZip === 'function' && hasReadySignal) return;
-              }
+            if (!remoteEditor || typeof remoteEditor.$get !== 'function') {
+              throw new Error('The WatermelonKatana host bridge is not connected yet.');
             }
+
+            const remaining = deadline - Date.now();
+            const editorApi = await withTimeout(
+              remoteEditor.$get('EditorApp'),
+              Math.min(4000, remaining),
+              'Timed out waiting for the Editor application bridge to respond.'
+            );
+
+            // EditorApp is a plain object serialized across the bridge. Its
+            // methods are callable remote proxies, but it does not itself
+            // expose the bridge-only $get/$has helpers.
+            if (typeof editorApi?.importZip === 'function') return;
+
+            throw new Error(
+              editorApi
+                ? 'The Editor application is available, but its importZip method has not been registered yet.'
+                : 'The Editor application has not been registered yet.'
+            );
           } catch (error) {
             lastError = error;
           }
 
-          await new Promise(resolve => setTimeout(resolve, 120));
+          const remaining = deadline - Date.now();
+          if (remaining > 0) {
+            await new Promise(resolve => setTimeout(resolve, Math.min(160, remaining)));
+          }
         }
 
         const detail = lastError
           ? ' Last bridge error: ' + (lastError.message || String(lastError))
           : '';
         throw new Error(
-          'The Editor did not finish initializing its ZIP import API within ' +
+          'The Editor did not expose its ZIP import API within ' +
           Math.round(timeoutMs / 1000) + ' seconds.' + detail
         );
       }
