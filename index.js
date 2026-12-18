@@ -150,15 +150,13 @@ app.use((req, res, next) => {
   if (!localFile.startsWith(assetsDir)) return next();
 
   fs.stat(localFile, (err, stats) => {
-    if (err || !stats.isFile()) {
-      return next(); // File doesn't exist locally; pass to the next route/404 handler
-    }
-
+    if (err || !stats.isFile()) return next(); // File doesn't exist locally; pass to the next route/404 handler
+    
     // Preserve query strings (e.g., ?v=1.2) while redirecting to the CDN
     const queryIndex = req.originalUrl.indexOf("?");
     const search = queryIndex !== -1 ? req.originalUrl.slice(queryIndex) : "";
 
-    res.redirect(302, cdnBase + req.path + search);
+    res.redirect(302, cdnBase + "/Assets/" + req.path + search);
   });
 });
 
