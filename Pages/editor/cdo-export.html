@@ -248,7 +248,6 @@
       };
       const SOUND_LIBRARY_REFERENCE_PATTERN = new RegExp('\\bsound://[-A-Z0-9+&@#/%?=~_|!:,.;]*[-A-Z0-9+&@#/%=~_|]', 'gi');
       const CODE_ORG_BASE = 'https://studio.code.org';
-      const APP_LAB_API_PART_COUNT = 32;
       const APP_LAB_RUNTIME_FILES = [
         'CSS/applab.css',
         'CSS/style.css',
@@ -674,26 +673,17 @@
       }
 
       async function fetchAppLabRuntimeFiles(files, updateStatus) {
-        const apiPartPaths = Array.from({length:APP_LAB_API_PART_COUNT}, (_, index) =>
-          'applab/runtime/applab-api.part-' + String(index).padStart(2, '0') + '.js'
+        updateStatus('Downloading the App Lab runtime bundle…', 30);
+        const apiSource = await fetchFirstAvailableText(
+          [CDO_EXPORTER_RAW_BASE + 'applab/applab-api.js'],
+          'the GitHub App Lab runtime bundle'
         );
-        const apiParts = [];
-        const batchSize = 6;
-        for (let offset = 0; offset < apiPartPaths.length; offset += batchSize) {
-          const batch = apiPartPaths.slice(offset, offset + batchSize);
-          updateStatus('Downloading App Lab runtime bundle (' +
-            Math.min(offset + batch.length, apiPartPaths.length) + ' of ' + apiPartPaths.length + ')…',
-            30 + 18 * (Math.min(offset + batch.length, apiPartPaths.length) / apiPartPaths.length));
-          const loadedParts = await Promise.all(batch.map((runtimePath, batchIndex) =>
-            fetchFirstAvailableText(
-              [CDO_EXPORTER_RAW_BASE + runtimePath],
-              'the GitHub App Lab runtime bundle part ' + (offset + batchIndex + 1) + ' of ' + APP_LAB_API_PART_COUNT
-            )
-          ));
-          apiParts.push(...loadedParts);
+        if (!apiSource.includes('window.APP_OPTIONS') || !apiSource.includes('window.Applab')) {
+          throw new Error('The downloaded App Lab runtime bundle is incomplete or invalid.');
         }
 
         const runtimeAssets = [];
+        const batchSize = 6;
         for (let offset = 0; offset < APP_LAB_RUNTIME_FILES.length; offset += batchSize) {
           const batch = APP_LAB_RUNTIME_FILES.slice(offset, offset + batchSize);
           updateStatus('Downloading App Lab resources (' +
@@ -705,11 +695,6 @@
             data: await fetchBinary(CDO_EXPORTER_RAW_BASE + 'applab/' + relativePath)
           })));
           runtimeAssets.push(...loadedAssets);
-        }
-
-        const apiSource = apiParts.join('');
-        if (!apiSource.includes('window.APP_OPTIONS') || !apiSource.includes('window.Applab')) {
-          throw new Error('The assembled App Lab runtime bundle is incomplete or invalid.');
         }
 
         const loaded = [{
@@ -735,6 +720,11 @@
           }
         }
 
+        updateStatus(
+          'App Lab runtime ready (' + (new TextEncoder().encode(apiSource).length / (1024 * 1024)).toFixed(1) + ' MiB bundle, ' +
+          runtimeAssets.length + ' resources).',
+          64
+        );
         files.push(...loaded);
         return loaded;
       }
