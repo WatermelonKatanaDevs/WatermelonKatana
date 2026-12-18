@@ -138,25 +138,64 @@ app.use((req, res, next) => {
  */
 //app.use(express.static(__dirname + "/Assets"));
 const assetsDir = path.join(__dirname, "Assets");
-const cdnBase = "https://cdn.jsdelivr.net/gh/WatermelonKatanaDevs/WatermelonKatana/";
+const IMAGE_ASSET_EXTENSIONS = new Set([
+  ".avif",
+  ".bmp",
+  ".gif",
+  ".ico",
+  ".jpeg",
+  ".jpg",
+  ".png",
+  ".svg",
+  ".tif",
+  ".tiff",
+  ".webp"
+]);
+const IMAGE_CDN_BASE = "https://raw.githubusercontent.com/WatermelonKatanaDevs/WatermelonKatana/refs/heads/main/Assets";
 
 app.use((req, res, next) => {
   if (req.method !== "GET" && req.method !== "HEAD") return next();
 
-  // Prevent directory traversal (e.g., /../index.js)
-  const safePath = path.normalize(req.path).replace(/^(\.\.(\/|\\|$))+/, "");
-  const localFile = path.join(assetsDir, safePath);
+  let decodedPath;
+  try {
+    decodedPath = decodeURIComponent(req.path);
+  } catch {
+    return next();
+  }
+  if (decodedPath.includes("\0")) return next();
 
-  if (!localFile.startsWith(assetsDir)) return next();
+  // Resolve the requested path and ensure it remains inside Assets.
+  const relativeRequestPath = decodedPath.replace(/^[/\\]+/, "").replace(/[\\/]+/g, path.sep);
+  const localFile = path.resolve(assetsDir, relativeRequestPath);
+  const assetRelativePath = path.relative(assetsDir, localFile);
+
+  if (
+    assetRelativePath === ".." ||
+    assetRelativePath.startsWith(".." + path.sep) ||
+    path.isAbsolute(assetRelativePath)
+  ) {
+    return next();
+  }
 
   fs.stat(localFile, (err, stats) => {
-    if (err || !stats.isFile()) return next(); // File doesn't exist locally; pass to the next route/404 handler
-    
-    // Preserve query strings (e.g., ?v=1.2) while redirecting to the CDN
+    if (err || !stats.isFile()) return next();
+
+    const extension = path.extname(localFile).toLowerCase();
+    if (!IMAGE_ASSET_EXTENSIONS.has(extension)) {
+      // Serve code and other non-image assets from this server. sendFile uses
+      // the optimized build when one exists, falling back to the source file.
+      return res.sendFile(localFile);
+    }
+
+    // Image URLs use GitHub's raw file host; preserve cache-busting query strings.
+    const cdnPath = assetRelativePath
+      .split(path.sep)
+      .map(segment => encodeURIComponent(segment))
+      .join("/");
     const queryIndex = req.originalUrl.indexOf("?");
     const search = queryIndex !== -1 ? req.originalUrl.slice(queryIndex) : "";
 
-    res.redirect(302, cdnBase + "/Assets/" + req.path + search);
+    return res.redirect(302, IMAGE_CDN_BASE + "/" + cdnPath + search);
   });
 });
 
