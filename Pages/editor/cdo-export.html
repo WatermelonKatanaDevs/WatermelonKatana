@@ -682,6 +682,10 @@
           throw new Error('The downloaded App Lab runtime bundle is incomplete or invalid.');
         }
 
+        const apiData = new TextEncoder().encode(rewriteTurboWarpRuntimeText(apiSource));
+        updateStatus('App Lab runtime bundle downloaded (' +
+          (apiData.byteLength / (1024 * 1024)).toFixed(1) + ' MiB).', 48);
+
         const runtimeAssets = [];
         const batchSize = 6;
         for (let offset = 0; offset < APP_LAB_RUNTIME_FILES.length; offset += batchSize) {
@@ -699,7 +703,7 @@
 
         const loaded = [{
           name:'turbowarp/applab/applab-api.js',
-          data:new TextEncoder().encode(rewriteTurboWarpRuntimeText(apiSource))
+          data:apiData
         }];
 
         for (const runtimeAsset of runtimeAssets) {
@@ -721,7 +725,7 @@
         }
 
         updateStatus(
-          'App Lab runtime ready (' + (new TextEncoder().encode(apiSource).length / (1024 * 1024)).toFixed(1) + ' MiB bundle, ' +
+          'App Lab runtime ready (' + (apiData.byteLength / (1024 * 1024)).toFixed(1) + ' MiB bundle, ' +
           runtimeAssets.length + ' resources).',
           64
         );
