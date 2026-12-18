@@ -69,6 +69,8 @@ window.preload = async function () {
       };
       Object.getOwnPropertyNames(Object.getPrototypeOf(storage)).slice(6).forEach(v=>__storage__[v]=makeCallback(storage[v],storage));
       var code;
+      var libraryList = Array.isArray(window._LIBRARY_LIST_) ? window._LIBRARY_LIST_ : [];
+      var libraryCode = {};
       await Promise.all([
         (async function() {
           var userId = await WatermelonKatanaStorage.getUserId();
@@ -76,10 +78,38 @@ window.preload = async function () {
             return userId;
           }
         })(),
-        fetch("code.js").then(t=>t.text()).then(c=>code = c)
-      ]);
+        fetch("code.js").then(function(response) {
+          if (!response.ok) {
+            throw new Error("Unable to load the project source: code.js (HTTP " + response.status + ")");
+          }
+          return response.text();
+        }).then(function(source) {
+          code = source;
+        })
+      ].concat(libraryList.map(function(libraryPath) {
+        if (typeof libraryPath !== "string" || !libraryPath) {
+          throw new Error("The project library manifest contains an invalid path.");
+        }
+        return fetch(libraryPath).then(function(response) {
+          if (!response.ok) {
+            throw new Error("Unable to load project library " + libraryPath + " (HTTP " + response.status + ")");
+          }
+          return response.text();
+        }).then(function(source) {
+          libraryCode[libraryPath] = source;
+        });
+      })));
       const oldPreload = window.preload;
       const oldSetup = window.setup;
+      for (var i = 0; i < libraryList.length; i++) {
+        var libraryPath = libraryList[i];
+        if (!Object.prototype.hasOwnProperty.call(libraryCode, libraryPath)) {
+          throw new Error("The project library was not loaded: " + libraryPath);
+        }
+        let libraryScript = document.createElement("script");
+        libraryScript.textContent = libraryCode[libraryPath];
+        document.head.appendChild(libraryScript);
+      }
       let script = document.createElement("script");
       script.textContent = code;
       document.head.appendChild(script);

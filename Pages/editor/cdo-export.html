@@ -394,27 +394,49 @@
         return String(value).replace(/[.*+?^$()|[\]\\]/g, '\\$&');
       }
 
-      function wrapLibraries(projectJson) {
-        let libraries = '';
+      function createProjectLibraries(projectJson) {
+        const libraryFiles = [];
+        const libraryPaths = [];
+        const libraryNames = new Set();
+
         for (const library of projectJson.libraries || []) {
           if (!library || typeof library.name !== 'string' || !/^[A-Za-z_$][\w$]*$/.test(library.name)) {
             throw new Error('The project contains a library with an invalid JavaScript name.');
           }
+
+          const normalizedName = library.name.toLowerCase();
+          if (libraryNames.has(normalizedName)) {
+            throw new Error('The project contains duplicate library names: ' + library.name);
+          }
+          libraryNames.add(normalizedName);
+
           const functions = (library.functions || []).map(escapeRegex).join('|');
-          let source = library.source || '';
+          let librarySource = library.source || '';
           if (functions) {
             const pattern = new RegExp(
               "(?<!\\(\\s*|(?<!\\/\\/.*|\\/\\*[^\\*\\/]*|[\"'][^'\"]*)function\\s+[\\S]+\\s*\\(\\)\\s*{[^}]+)function\\s+(" +
               functions + ")\\s*(?=\\()",
               'g'
             );
-            source = source.replace(pattern, 'var $1 = this.$1 = function');
+            librarySource = librarySource.replace(pattern, 'var $1 = this.$1 = function');
           }
-          libraries += 'var ' + library.name + ' = window[' + inlineJson(library.name) + '] || {};\n' +
-            '(function ' + library.name + '() {\n' + source + '\nreturn(this)\n}).bind(' +
-            library.name + ')();\n';
+
+          const libraryPath = 'libraries/' + library.name + '.js';
+          libraryPaths.push(libraryPath);
+          libraryFiles.push({
+            name: libraryPath,
+            data: 'var ' + library.name + ' = window[' + inlineJson(library.name) + '] || {};\n' +
+              '(function ' + library.name + '() {\n' + librarySource + '\nreturn(this)\n}).bind(' +
+              library.name + ')();\n'
+          });
         }
-        return libraries + (projectJson.source || '');
+
+        return {files: libraryFiles, paths: libraryPaths};
+      }
+
+      function createLibraryIndexScript(libraryPaths) {
+        return ('window._LIBRARY_LIST_ = ' + JSON.stringify(libraryPaths, null, 2) + ';')
+          .replace(/</g, '\\u003c');
       }
 
       function crc32(bytes) {
@@ -848,10 +870,26 @@
           '    var userId = values[1];',
           '    localStorage.userId = userId;',
           '    window.getUserId = function() { return userId; };',
-          '    var script = document.createElement("script");',
-          '    script.src = "./code.js";',
-          '    script.onerror = function() { console.error("Unable to load the App Lab project source: ./code.js"); };',
-          '    document.body.appendChild(script);',
+          '    var libraryList = Array.isArray(window._LIBRARY_LIST_) ? window._LIBRARY_LIST_ : [];',
+          '    Promise.all(libraryList.map(function(libraryPath) {',
+          '      return fetch(libraryPath).then(function(response) {',
+          '        if (!response.ok) throw new Error("Unable to load App Lab project library " + libraryPath + ": HTTP " + response.status);',
+          '        return response.text();',
+          '      });',
+          '    })).then(function(librarySources) {',
+          '      librarySources.forEach(function(librarySource) {',
+          '        var libraryScript = document.createElement("script");',
+          '        libraryScript.textContent = librarySource;',
+          '        document.head.appendChild(libraryScript);',
+          '      });',
+          '      var script = document.createElement("script");',
+          '      script.src = "./code.js";',
+          '      script.onerror = function() { console.error("Unable to load the App Lab project source: ./code.js"); };',
+          '      document.body.appendChild(script);',
+          '    }).catch(function(error) {',
+          '      console.error("App Lab library initialization failed:", error);',
+          '      setTimeout(function() { throw error; }, 0);',
+          '    });',
           '    var element = document.getElementById("divApplab");',
           '    if (!element) throw new Error("The App Lab screen container is missing.");',
           '    var width = "320px", height = "450px", scaling;',
@@ -887,6 +925,7 @@
           '<script src="./wkstorage.js"><\/script>',
           '<script>window.EXPORT_OPTIONS={channel:' + safeId + ',useDatablockStorage:true};function setExportConfig(config){window.EXPORT_OPTIONS=Object.assign(config,window.EXPORT_OPTIONS);}<\/script>',
           '<script src="./export-config.js"><\/script>',
+          '<script src="./library-index.js"><\/script>',
           '<script>' + arrayPolyfills + '\n' + injectScript + '<\/script>',
           '<script src="./turbowarp/applab/applab-api.js"><\/script>',
           '<script src="https://www.google.com/jsapi"><\/script>',
@@ -1122,7 +1161,8 @@ function rewriteGameLabProjectAssetReferences(projectCode, projectId, assetPaths
     _FCONFIG_.pathname = "projects/gamelab/" + _FCONFIG_.channel;
   <\/script>
   <script src="./runner/gamelab-api.js"><\/script>
-  <script src="./animations.js"><\/script>
+  <script src="./animation-index.js"><\/script>
+  <script src="./library-index.js"><\/script>
   <script src="./runner/code-runner.js"><\/script>
   <script src="https://studio.code.org/projects/gamelab/\${id}/export_config?script_call=setExportConfig"><\/script>
   <style>
@@ -1252,22 +1292,36 @@ function rewriteGameLabProjectAssetReferences(projectCode, projectId, assetPaths
             }
           }
 
-          const projectCode = rewriteGameLabProjectAssetReferences(
-            wrapLibraries(runtimeProjectJson),
+          const projectLibraries = createProjectLibraries(runtimeProjectJson);
+          const rewrittenProjectCode = rewriteGameLabProjectAssetReferences(
+            runtimeProjectJson.source || '',
             projectId,
             projectAssetPaths
           );
+          const rewrittenLibraryFiles = projectLibraries.files.map(libraryFile => ({
+            name: libraryFile.name,
+            data: rewriteGameLabProjectAssetReferences(libraryFile.data, projectId, projectAssetPaths)
+          }));
+          const soundSource = [rewrittenProjectCode]
+            .concat(rewrittenLibraryFiles.map(libraryFile => libraryFile.data))
+            .join('\n');
           const soundAssetPaths = await fetchGameLabSoundAssets(
-            projectCode,
+            soundSource,
             files,
             projectAssetPaths,
             updateStatus
           );
-          const rewrittenProjectCode = rewriteGameLabSoundReferences(projectCode, soundAssetPaths);
+          const finalProjectCode = rewriteGameLabSoundReferences(rewrittenProjectCode, soundAssetPaths);
+          const finalLibraryFiles = rewrittenLibraryFiles.map(libraryFile => ({
+            name: libraryFile.name,
+            data: rewriteGameLabSoundReferences(libraryFile.data, soundAssetPaths)
+          }));
 
           files.push(
-            { name: 'animations.js', data: createGameLabAnimationsScript(animationList) },
-            { name: 'code.js', data: rewrittenProjectCode },
+            { name: 'animation-index.js', data: createGameLabAnimationsScript(animationList) },
+            { name: 'library-index.js', data: createLibraryIndexScript(projectLibraries.paths) },
+            ...finalLibraryFiles,
+            { name: 'code.js', data: finalProjectCode },
             { name: 'index.html', data: createGameLabHtml(projectId, channel.name) }
           );
         } else {
@@ -1292,8 +1346,11 @@ function rewriteGameLabProjectAssetReferences(projectCode, projectId, assetPaths
 
           updateStatus('Preparing App Lab interface and icons…');
           const screenHtml = await renderAppLabScreen(runtimeProjectJson.html || '', runtimeFiles);
+          const projectLibraries = createProjectLibraries(runtimeProjectJson);
           files.push(
-            { name: 'code.js', data: wrapLibraries(runtimeProjectJson) },
+            { name: 'library-index.js', data: createLibraryIndexScript(projectLibraries.paths) },
+            ...projectLibraries.files,
+            { name: 'code.js', data: runtimeProjectJson.source || '' },
             { name: 'index.html', data: createAppLabHtml(projectId, channel.name, runtimeProjectJson, screenHtml) }
           );
         }
