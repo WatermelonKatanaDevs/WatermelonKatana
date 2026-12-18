@@ -874,6 +874,9 @@
         const title = escapeHtml(projectName || 'Code.org App Lab project');
         const injectScript = [
           'window.inject = function() {',
+          // Match Code.org's original order: install this compatibility shim
+          // only when the runtime invokes the post-startup window.inject hook.
+          arrayPolyfills,
           '  var projectId = ' + safeId + ';',
           '  var storage = new WatermelonKatanaStorage(projectId);',
           '  var finishStorageCall = function(promise, onSuccess, onError) {',
@@ -1036,7 +1039,7 @@
           '<script>window.EXPORT_OPTIONS={channel:' + safeId + ',useDatablockStorage:true};function setExportConfig(config){window.EXPORT_OPTIONS=Object.assign(config,window.EXPORT_OPTIONS);}<\/script>',
           '<script src="./export-config.js"><\/script>',
           '<script src="./LIBRARY_LIST.js"><\/script>',
-          '<script>' + arrayPolyfills + '\n' + injectScript + '<\/script>',
+          '<script>' + injectScript + '<\/script>',
           '<script src="./turbowarp/applab/applab-api.js"><\/script>',
           '<script src="https://www.google.com/jsapi"><\/script>',
           '<link rel="stylesheet" href="./turbowarp/applab/CSS/applab.css">',
