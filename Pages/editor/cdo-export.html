@@ -1157,9 +1157,16 @@ function rewriteGameLabProjectAssetReferences(projectCode, projectId, assetPaths
           const layer = {
             name: 'Layer 1',
             opacity: 1,
-            frameCount,
-            chunks
+            frameCount
           };
+          if (chunks.length === 1) {
+            // Keep the widely supported single-sheet Piskel format when possible.
+            // Current Piskel versions normalize base64PNG into a chunk during import,
+            // while older builds may not understand the newer chunks-only format.
+            layer.base64PNG = chunks[0].base64PNG;
+          } else {
+            layer.chunks = chunks;
+          }
           const description = [
             'Imported from Code.org Game Lab.',
             'Original Game Lab playback: ' + (looping ? 'looping' : 'non-looping') + '.',
