@@ -19,8 +19,25 @@
     button { margin-top:13px; border:0; border-radius:7px; background:#de6c83; color:#171717; padding:11px 16px; font:600 14px system-ui,sans-serif; cursor:pointer; }
     button:hover { filter:brightness(1.08); }
     #error { color:#ff9cae; margin-top:12px; white-space:pre-wrap; }
-    #status { text-align:center; color:#ddd; }
-    #editorFrame { position:fixed; inset:0; width:100%; height:100%; border:0; background:#181818; }
+    #status {
+      position:fixed;
+      z-index:2;
+      inset:0;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      padding:24px;
+      background:#181818;
+      color:#ddd;
+    }
+    #statusContent { width:min(100%,520px); }
+    #statusTitle { margin:0 0 10px; font-size:1.45rem; font-weight:650; }
+    #statusMessage { min-height:3em; margin:0 0 18px; color:#aaa; line-height:1.5; overflow-wrap:anywhere; }
+    #progressBar { height:8px; overflow:hidden; border-radius:999px; background:#333; }
+    #progressFill { width:0%; height:100%; border-radius:inherit; background:#de6c83; transition:width .2s ease; }
+    #progressPercent { margin:9px 0 0; color:#aaa; font-size:.85rem; text-align:right; font-variant-numeric:tabular-nums; }
+    #editorFrame { position:fixed; z-index:1; inset:0; width:100%; height:100%; border:0; background:#181818; }
+    @media (prefers-reduced-motion:reduce) { #progressFill { transition:none; } }
     [hidden] { display:none !important; }
   </style>
 </head>
@@ -37,7 +54,16 @@
       <div id="error" role="alert"></div>
     </form>
   </main>
-  <div id="status" hidden>Fetching the Code.org project source…</div>
+  <div id="status" hidden role="status" aria-live="polite" aria-atomic="false">
+    <div id="statusContent">
+      <h1 id="statusTitle">Assembling local Code.org project</h1>
+      <p id="statusMessage">Preparing to fetch the Code.org project…</p>
+      <div id="progressBar" role="progressbar" aria-label="Project assembly progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+        <div id="progressFill"></div>
+      </div>
+      <p id="progressPercent">0%</p>
+    </div>
+  </div>
   <iframe id="editorFrame" title="WatermelonKatana Editor" hidden></iframe>
   <script>
     (() => {
@@ -51,7 +77,23 @@
       const input = document.getElementById('projectUrl');
       const errorPanel = document.getElementById('error');
       const statusPanel = document.getElementById('status');
+      const statusMessage = document.getElementById('statusMessage');
+      const progressBar = document.getElementById('progressBar');
+      const progressFill = document.getElementById('progressFill');
+      const progressPercent = document.getElementById('progressPercent');
       const editorFrame = document.getElementById('editorFrame');
+      let assemblyProgress = 0;
+
+      function updateStatus(message, progress) {
+        statusMessage.textContent = String(message || '');
+        if (Number.isFinite(progress)) {
+          assemblyProgress = Math.max(assemblyProgress, Math.min(100, Math.max(0, progress)));
+        }
+        const percent = Math.round(assemblyProgress);
+        progressBar.setAttribute('aria-valuenow', String(percent));
+        progressFill.style.width = assemblyProgress + '%';
+        progressPercent.textContent = percent + '%';
+      }
 
       function showForm(message, value = '') {
         formPanel.hidden = false;
@@ -59,6 +101,40 @@
         editorFrame.hidden = true;
         input.value = value;
         errorPanel.textContent = message || '';
+      }
+
+      async function waitForEditorImportApi(timeoutMs = 60000) {
+        const deadline = Date.now() + timeoutMs;
+        let lastError;
+
+        while (Date.now() < deadline) {
+          try {
+            const bridge = editorFrame.contentWindow?.__wkEditorBridge;
+            const remoteEditor = bridge?.remote?.Editor;
+            if (remoteEditor && typeof remoteEditor.$get === 'function') {
+              const editorApi = await remoteEditor.$get('EditorApp');
+              if (editorApi && typeof editorApi.$get === 'function' && typeof editorApi.$has === 'function') {
+                const [importZip, hasReadySignal] = await Promise.all([
+                  editorApi.$get('importZip'),
+                  editorApi.$has('ready')
+                ]);
+                if (typeof importZip === 'function' && hasReadySignal) return;
+              }
+            }
+          } catch (error) {
+            lastError = error;
+          }
+
+          await new Promise(resolve => setTimeout(resolve, 120));
+        }
+
+        const detail = lastError
+          ? ' Last bridge error: ' + (lastError.message || String(lastError))
+          : '';
+        throw new Error(
+          'The Editor did not finish initializing its ZIP import API within ' +
+          Math.round(timeoutMs / 1000) + ' seconds.' + detail
+        );
       }
 
       function normalizeProjectId(value) {
@@ -250,7 +326,7 @@
       }
 
       async function fetchProjectAssets(projectId, files, updateStatus) {
-        updateStatus('Listing Code.org project assets…');
+        updateStatus('Listing Code.org project assets…', 10);
         const listUrl = CODE_ORG_BASE + '/v3/assets/' + encodeURIComponent(projectId);
         const assetList = await fetchJson(listUrl);
         if (!Array.isArray(assetList)) {
@@ -274,7 +350,8 @@
             const assetUrl = CODE_ORG_BASE + '/v3/assets/' +
               encodeURIComponent(projectId) + '/' + encodedFilename;
             updateStatus('Downloading project asset ' + (offset + batchIndex + 1) +
-              ' of ' + assetList.length + ': ' + filename);
+              ' of ' + assetList.length + ': ' + filename,
+              12 + 10 * ((offset + batchIndex + 1) / Math.max(assetList.length, 1)));
 
             return {
               filename,
@@ -289,6 +366,7 @@
           }
         }
 
+        updateStatus('Project assets ready (' + assetList.length + ' files).', 22);
         return assetPaths;
       }
 
@@ -341,7 +419,8 @@
               const encodedPath = filename.split('/').map(encodeURIComponent).join('/');
               const soundUrl = CODE_ORG_BASE + '/api/v1/sound-library/' + filename;
               updateStatus('Downloading Code.org sound ' + (offset + batchIndex + 1) +
-                ' of ' + soundReferences.length + ': ' + filename);
+                ' of ' + soundReferences.length + ': ' + filename,
+                55 + 10 * ((offset + batchIndex + 1) / Math.max(soundReferences.length, 1)));
 
               return {
                 soundReference,
@@ -571,7 +650,8 @@
         for (let offset = 0; offset < apiPartPaths.length; offset += batchSize) {
           const batch = apiPartPaths.slice(offset, offset + batchSize);
           updateStatus('Downloading App Lab runtime bundle (' +
-            Math.min(offset + batch.length, apiPartPaths.length) + ' of ' + apiPartPaths.length + ')…');
+            Math.min(offset + batch.length, apiPartPaths.length) + ' of ' + apiPartPaths.length + ')…',
+            30 + 18 * (Math.min(offset + batch.length, apiPartPaths.length) / apiPartPaths.length));
           const loadedParts = await Promise.all(batch.map((runtimePath, batchIndex) =>
             fetchFirstAvailableText(
               [CDO_EXPORTER_RAW_BASE + runtimePath],
@@ -584,6 +664,10 @@
         const runtimeAssets = [];
         for (let offset = 0; offset < APP_LAB_RUNTIME_FILES.length; offset += batchSize) {
           const batch = APP_LAB_RUNTIME_FILES.slice(offset, offset + batchSize);
+          updateStatus('Downloading App Lab resources (' +
+            Math.min(offset + batch.length, APP_LAB_RUNTIME_FILES.length) + ' of ' +
+            APP_LAB_RUNTIME_FILES.length + ')…',
+            50 + 12 * (Math.min(offset + batch.length, APP_LAB_RUNTIME_FILES.length) / APP_LAB_RUNTIME_FILES.length));
           const loadedAssets = await Promise.all(batch.map(async relativePath => ({
             relativePath,
             data: await fetchBinary(CDO_EXPORTER_RAW_BASE + 'applab/' + relativePath)
@@ -1184,7 +1268,7 @@ function rewriteGameLabProjectAssetReferences(projectCode, projectId, assetPaths
       }
 
             async function buildProjectZip(projectId, updateStatus) {
-        updateStatus('Fetching Code.org project metadata…');
+        updateStatus('Fetching Code.org project metadata…', 3);
         const channelUrl = CODE_ORG_BASE + '/v3/channels/' + encodeURIComponent(projectId);
         const sourceUrl = CODE_ORG_BASE + '/v3/sources/' + encodeURIComponent(projectId) + '/main.json';
         const [channel, projectJson] = await Promise.all([fetchJson(channelUrl), fetchJson(sourceUrl)]);
@@ -1202,7 +1286,7 @@ function rewriteGameLabProjectAssetReferences(projectCode, projectId, assetPaths
           { name: 'code.org/channel.json', data: inlineJson(channel) }
         ];
 
-        updateStatus('Fetching the Node.js project server…');
+        updateStatus('Fetching the Node.js project server…', 7);
         const nodeServer = await fetchFirstAvailableText(
           [CDO_EXPORTER_RAW_BASE + 'index.js'],
           'the GitHub Code.org project Node.js server'
@@ -1214,7 +1298,7 @@ function rewriteGameLabProjectAssetReferences(projectCode, projectId, assetPaths
 
         const projectAssetPaths = await fetchProjectAssets(projectId, files, updateStatus);
         rewriteProjectAssetReferences(runtimeProjectJson, projectId, projectAssetPaths);
-        updateStatus('Fetching ' + (projectType === 'applab' ? 'App Lab' : 'Game Lab') + ' runtime files…');
+        updateStatus('Fetching ' + (projectType === 'applab' ? 'App Lab' : 'Game Lab') + ' runtime files…', 24);
 
         if (projectType === 'gamelab') {
           const [jquery, storageLibrary, codeRunner] = await Promise.all([
@@ -1228,10 +1312,10 @@ function rewriteGameLabProjectAssetReferences(projectCode, projectId, assetPaths
             { name: 'runner/code-runner.js', data: codeRunner }
           );
 
-          updateStatus('Fetching the working Game Lab runtime from GitHub…');
+          updateStatus('Fetching the working Game Lab runtime from GitHub…', 29);
           await fetchGameLabRuntimeFiles(files);
 
-          updateStatus('Fetching Game Lab animation assets…');
+          updateStatus('Fetching Game Lab animation assets…', 39);
           const animationList = runtimeProjectJson.animations || { orderedKeys: [], propsByKey: {} };
           animationList.orderedKeys = Array.isArray(animationList.orderedKeys) ? animationList.orderedKeys : [];
           animationList.propsByKey = animationList.propsByKey || {};
@@ -1259,7 +1343,8 @@ function rewriteGameLabProjectAssetReferences(projectCode, projectId, assetPaths
               }
               animationPaths.add(archivePath);
               updateStatus('Downloading animation ' + (offset + batchIndex + 1) +
-                ' of ' + animationList.orderedKeys.length + ': ' + key);
+                ' of ' + animationList.orderedKeys.length + ': ' + key,
+                40 + 11 * ((offset + batchIndex + 1) / Math.max(animationList.orderedKeys.length, 1)));
 
               return {
                 key,
@@ -1284,7 +1369,7 @@ function rewriteGameLabProjectAssetReferences(projectCode, projectId, assetPaths
               };
               animation.rootRelativePath = animationFile.archivePath;
               files.push({name:animationFile.archivePath, data:animationFile.data});
-              updateStatus('Creating Piskel companion for animation: ' + animation.name);
+              updateStatus('Creating Piskel companion for animation: ' + animation.name, 52);
               files.push({
                 name: 'animations/' + animation.name + '.png.piskel',
                 data: await createGameLabPiskelFile(animation, animationFile.data)
@@ -1316,6 +1401,7 @@ function rewriteGameLabProjectAssetReferences(projectCode, projectId, assetPaths
             name: libraryFile.name,
             data: rewriteGameLabSoundReferences(libraryFile.data, soundAssetPaths)
           }));
+          updateStatus('Finalizing Game Lab project files…', 68);
 
           files.push(
             { name: 'ANIMATION_DATA.js', data: createGameLabAnimationsScript(animationList) },
@@ -1341,10 +1427,10 @@ function rewriteGameLabProjectAssetReferences(projectCode, projectId, assetPaths
             { name: 'wkstorage.js', data: storageLibrary }
           );
 
-          updateStatus('Fetching the App Lab runtime and resources from GitHub…');
+          updateStatus('Fetching the App Lab runtime and resources from GitHub…', 28);
           const runtimeFiles = await fetchAppLabRuntimeFiles(files, updateStatus);
 
-          updateStatus('Preparing App Lab interface and icons…');
+          updateStatus('Preparing App Lab interface and icons…', 72);
           const screenHtml = await renderAppLabScreen(runtimeProjectJson.html || '', runtimeFiles);
           const projectLibraries = createProjectLibraries(runtimeProjectJson);
           files.push(
@@ -1356,7 +1442,7 @@ function rewriteGameLabProjectAssetReferences(projectCode, projectId, assetPaths
         }
 
         if (!files.some(file => file.name === 'index.html')) throw new Error('The exporter did not generate an index.html file.');
-        updateStatus('Building ' + archiveName + ' (' + files.length + ' files)…');
+        updateStatus('Building ' + archiveName + ' (' + files.length + ' files)…', 86);
         return {archive:createZip(files), fileName:archiveName};
       }
 
@@ -1371,34 +1457,56 @@ function rewriteGameLabProjectAssetReferences(projectCode, projectId, assetPaths
 
         formPanel.hidden = true;
         statusPanel.hidden = false;
-        statusPanel.textContent = 'Fetching Code.org project…';
         editorFrame.hidden = true;
+        assemblyProgress = 0;
+        updateStatus('Fetching Code.org project metadata…', 1);
 
         try {
-          const projectExport = await buildProjectZip(projectId, message => {
-            statusPanel.textContent = message;
-          });
-          window.addEventListener('message', event => {
+          const projectExport = await buildProjectZip(projectId, updateStatus);
+          updateStatus('Project ZIP assembled. Loading the Editor…', 88);
+
+          let responseTimeout = null;
+          const handleImportResult = event => {
             if (event.source !== editorFrame.contentWindow || event.origin !== location.origin) return;
             if (event.data?.type !== 'wk-cdo-import-result') return;
+
+            window.removeEventListener('message', handleImportResult);
+            if (responseTimeout) clearTimeout(responseTimeout);
+
             if (event.data.ok) {
-              statusPanel.textContent = 'Project imported into the Editor.';
+              updateStatus('Project imported into the Editor.', 100);
               statusPanel.hidden = true;
               window.history.pushState("", {}, editorReturnPath);
             } else {
               showForm('The Editor opened, but the ZIP could not be imported: ' +
                 String(event.data.error || 'Unknown error'), rawInput);
             }
-          });
+          };
+          window.addEventListener('message', handleImportResult);
 
-          editorFrame.addEventListener('load', () => {
-            editorFrame.contentWindow.postMessage({
-              type:'wk-cdo-import-zip',
-              fileName:projectExport.fileName,
-              blob:projectExport.archive,
-              initialLayout:EDITOR_IMPORT_LAYOUT
-            }, location.origin);
+          editorFrame.addEventListener('load', async () => {
+            try {
+              updateStatus('Waiting for the Editor to finish initializing…', 90);
+              await waitForEditorImportApi();
+              updateStatus('Importing the assembled project ZIP into the Editor…', 97);
+              responseTimeout = setTimeout(() => {
+                window.removeEventListener('message', handleImportResult);
+                showForm('The Editor did not confirm the ZIP import. Reload this page and try again.', rawInput);
+              }, 180000);
+              editorFrame.contentWindow.postMessage({
+                type:'wk-cdo-import-zip',
+                fileName:projectExport.fileName,
+                blob:projectExport.archive,
+                initialLayout:EDITOR_IMPORT_LAYOUT
+              }, location.origin);
+            } catch (error) {
+              window.removeEventListener('message', handleImportResult);
+              if (responseTimeout) clearTimeout(responseTimeout);
+              showForm('The ZIP was assembled, but the Editor could not prepare the import: ' +
+                (error?.message || String(error)), rawInput);
+            }
           }, {once:true});
+
           editorFrame.hidden = false;
           editorFrame.src = '/editor';
         } catch (error) {
