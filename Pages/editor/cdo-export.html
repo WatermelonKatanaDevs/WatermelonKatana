@@ -925,7 +925,7 @@
           '<script src="./wkstorage.js"><\/script>',
           '<script>window.EXPORT_OPTIONS={channel:' + safeId + ',useDatablockStorage:true};function setExportConfig(config){window.EXPORT_OPTIONS=Object.assign(config,window.EXPORT_OPTIONS);}<\/script>',
           '<script src="./export-config.js"><\/script>',
-          '<script src="./library-index.js"><\/script>',
+          '<script src="./LIBRARY_LIST.js"><\/script>',
           '<script>' + arrayPolyfills + '\n' + injectScript + '<\/script>',
           '<script src="./turbowarp/applab/applab-api.js"><\/script>',
           '<script src="https://www.google.com/jsapi"><\/script>',
@@ -1161,8 +1161,8 @@ function rewriteGameLabProjectAssetReferences(projectCode, projectId, assetPaths
     _FCONFIG_.pathname = "projects/gamelab/" + _FCONFIG_.channel;
   <\/script>
   <script src="./runner/gamelab-api.js"><\/script>
-  <script src="./animation-index.js"><\/script>
-  <script src="./library-index.js"><\/script>
+  <script src="./ANIMATION_DATA.js"><\/script>
+  <script src="./LIBRARY_LIST.js"><\/script>
   <script src="./runner/code-runner.js"><\/script>
   <script src="https://studio.code.org/projects/gamelab/\${id}/export_config?script_call=setExportConfig"><\/script>
   <style>
@@ -1318,8 +1318,8 @@ function rewriteGameLabProjectAssetReferences(projectCode, projectId, assetPaths
           }));
 
           files.push(
-            { name: 'animation-index.js', data: createGameLabAnimationsScript(animationList) },
-            { name: 'library-index.js', data: createLibraryIndexScript(projectLibraries.paths) },
+            { name: 'ANIMATION_DATA.js', data: createGameLabAnimationsScript(animationList) },
+            { name: 'LIBRARY_LIST.js', data: createLibraryIndexScript(projectLibraries.paths) },
             ...finalLibraryFiles,
             { name: 'code.js', data: finalProjectCode },
             { name: 'index.html', data: createGameLabHtml(projectId, channel.name) }
@@ -1348,7 +1348,7 @@ function rewriteGameLabProjectAssetReferences(projectCode, projectId, assetPaths
           const screenHtml = await renderAppLabScreen(runtimeProjectJson.html || '', runtimeFiles);
           const projectLibraries = createProjectLibraries(runtimeProjectJson);
           files.push(
-            { name: 'library-index.js', data: createLibraryIndexScript(projectLibraries.paths) },
+            { name: 'LIBRARY_LIST.js', data: createLibraryIndexScript(projectLibraries.paths) },
             ...projectLibraries.files,
             { name: 'code.js', data: runtimeProjectJson.source || '' },
             { name: 'index.html', data: createAppLabHtml(projectId, channel.name, runtimeProjectJson, screenHtml) }
