@@ -315,8 +315,8 @@ async function exchangeCode(provider, code, verifier, redirectUri, credentials, 
     code,
     redirect_uri: redirectUri,
     code_verifier: verifier,
-    grant_type: "authorization_code",
   });
+  if (provider !== "github") body.set("grant_type", "authorization_code");
 
   return requestJson(endpoint, {
     method: "POST",
