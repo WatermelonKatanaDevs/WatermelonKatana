@@ -188,9 +188,9 @@ async function getOidcMetadata(provider) {
   // Microsoft's tenant-independent discovery document publishes endpoint
   // templates. Use the common authority for the authorization-code exchange.
   if (provider === "microsoft") {
-    metadata.authorization_endpoint = metadata.authorization_endpoint.replace(/\\{tenant\\}/gi, "common");
-    metadata.token_endpoint = metadata.token_endpoint.replace(/\\{tenant\\}/gi, "common");
-    metadata.jwks_uri = metadata.jwks_uri.replace(/\\{tenant\\}/gi, "common");
+    metadata.authorization_endpoint = metadata.authorization_endpoint.replace(/\{tenant\}/gi, "common");
+    metadata.token_endpoint = metadata.token_endpoint.replace(/\{tenant\}/gi, "common");
+    metadata.jwks_uri = metadata.jwks_uri.replace(/\{tenant\}/gi, "common");
   }
 
   metadataCache.set(provider, {
@@ -272,8 +272,8 @@ async function verifyIdToken(idToken, metadata, clientId, nonce, provider) {
     ) {
       throw new Error("The Microsoft identity token has an invalid tenant.");
     }
-    const expectedIssuer = metadata.issuer.replace(/\\{tenantid\\}/gi, claims.tid);
-    const expectedKeyIssuer = String(signingKey.issuer || "").replace(/\\{tenantid\\}/gi, claims.tid);
+    const expectedIssuer = metadata.issuer.replace(/\{tenantid\}/gi, claims.tid);
+    const expectedKeyIssuer = String(signingKey.issuer || "").replace(/\{tenantid\}/gi, claims.tid);
     if (claims.iss !== expectedIssuer || claims.iss !== expectedKeyIssuer) {
       throw new Error("The Microsoft identity token has an invalid issuer.");
     }
