@@ -1579,6 +1579,7 @@ async function renderNotifs() {
 
   function renderAuthForm() {
     const register = authMode === "register";
+    const redirect = encodeURIComponent("/");
     profileRoot.innerHTML = `
       <h2>${register ? "Sign up" : "Login"}</h2>
       <div class="auth-tabs">
@@ -1586,10 +1587,16 @@ async function renderNotifs() {
         <button class="chat-tab-btn ${register ? "active" : ""}" data-mode="register">Sign up</button>
       </div>
       <div class="auth-error" id="auth-error" hidden></div>
+      <div class="mobile-oauth-providers">
+        <a class="auth-btn alt" href="/api/auth/oauth/google?redir=${redirect}">Continue with Google</a>
+        <a class="auth-btn alt" href="/api/auth/oauth/github?redir=${redirect}">Continue with GitHub</a>
+        <a class="auth-btn alt" href="/api/auth/oauth/microsoft?redir=${redirect}">Continue with Microsoft</a>
+      </div>
+      <div class="mobile-auth-divider">OR</div>
       <form class="auth-form" id="auth-form">
         <input class="auth-input" id="auth-username" type="text" placeholder="Username" required autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false">
         <input class="auth-input" id="auth-password" type="password" placeholder="Password" required autocomplete="${register ? "new-password" : "current-password"}">
-        ${register ? '<input class="auth-input" id="auth-confirm" type="password" placeholder="Confirm password" required autocomplete="new-password">' : ""}
+        ${register ? '<input class="auth-input" id="auth-confirm" type="password" placeholder="Confirm password" required autocomplete="new-password"><label class="check-row"><input id="auth-terms" type="checkbox" required> I agree to the <a href="/faq?page=terms_of_service" target="_blank" rel="noopener">Terms of Service</a>.</label>' : ""}
         <button class="auth-btn" id="auth-submit" type="submit">${register ? "Create account" : "Login"}</button>
       </form>
       <div class="auth-links">
@@ -1602,10 +1609,12 @@ async function renderNotifs() {
     document.getElementById("auth-form").addEventListener("submit", submitAuth);
   }
 
-  async function authRequest(path, username, password) {
+  async function authRequest(path, username, password, acceptedTerms) {
+    const body = { username, password };
+    if (acceptedTerms !== undefined) body.acceptedTerms = acceptedTerms;
     const res = await fetch(path, {
       method: "POST",
-      body: JSON.stringify({ username, password }),
+      body: JSON.stringify(body),
       headers: { "Content-Type": "application/json" }
     });
     let data = {};
@@ -1630,7 +1639,12 @@ async function renderNotifs() {
     }
     btn.disabled = true;
     try {
-      if (authMode === "register") await authRequest("/api/auth/register", username, password);
+      if (authMode === "register") {
+        if (!document.getElementById("auth-terms").checked) {
+          throw new Error("You must agree to the Terms of Service.");
+        }
+        await authRequest("/api/auth/register", username, password, true);
+      }
       await authRequest("/api/auth/login", username, password);
       await loadAuth();
       renderProfile();
@@ -1697,12 +1711,18 @@ async function renderNotifs() {
         <div class="set-msg" id="set-anon-msg"></div>
       </div>
       <div class="set-card">
-        <div class="set-title">Change password</div>
+        <div class="set-title">Connected accounts</div>
+        <div class="set-row">Connect Google, GitHub, or Microsoft to sign in to this same WatermelonKatana account.</div>
+        <div id="mobile-connected-accounts">Loading…</div>
+        <div class="set-msg" id="mobile-connected-accounts-msg"></div>
+      </div>
+      <div class="set-card">
+        <div class="set-title">${u.hasPassword ? "Change password" : "Set password"}</div>
         <form class="auth-form" id="set-password">
-          <input class="auth-input" name="current" type="password" placeholder="Current password" required autocomplete="current-password">
+          ${u.hasPassword ? '<input class="auth-input" name="current" type="password" placeholder="Current password" required autocomplete="current-password">' : ""}
           <input class="auth-input" name="next" type="password" placeholder="New password" required autocomplete="new-password">
           <input class="auth-input" name="confirm" type="password" placeholder="Confirm new password" required autocomplete="new-password">
-          <button class="auth-btn" type="submit">Change password</button>
+          <button class="auth-btn" type="submit">${u.hasPassword ? "Change password" : "Set password"}</button>
           <div class="set-msg" id="set-password-msg"></div>
         </form>
       </div>
@@ -1730,6 +1750,95 @@ async function renderNotifs() {
     on("set-password", "submit", changePassword);
     on("set-logout", "click", logout);
     on("set-anon", "change", toggleAnonymous);
+    if (u) loadMobileConnectedAccounts();
+    const params = new URLSearchParams(location.search);
+    if (params.get("accounts") === "linked") {
+      setMsg(document.getElementById("mobile-connected-accounts-msg"), "Account connected.", true);
+    }
+    const oauthErrors = {
+      identity_in_use: "That external account is already connected to another WatermelonKatana account.",
+      provider_already_linked: "An account from that provider is already connected here.",
+      failed: "The provider could not complete account linking.",
+      cancelled: "Account linking was cancelled.",
+    };
+    if (oauthErrors[params.get("oauthError")]) {
+      setMsg(document.getElementById("mobile-connected-accounts-msg"), oauthErrors[params.get("oauthError")], false);
+    }
+  }
+
+  async function loadMobileConnectedAccounts() {
+    const list = document.getElementById("mobile-connected-accounts");
+    const message = document.getElementById("mobile-connected-accounts-msg");
+    if (!list || !message) return;
+
+    list.textContent = "Loading…";
+    try {
+      const response = await fetch("/api/auth/oauth/identities");
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.message || "Could not load connected accounts.");
+
+      list.replaceChildren();
+      const linked = new Map(data.identities.map(identity => [identity.provider, identity]));
+      const hasAnotherMethod = data.hasPassword || data.identities.length > 1;
+      const providers = [
+        { id: "github", name: "GitHub" },
+        { id: "google", name: "Google" },
+        { id: "microsoft", name: "Microsoft" },
+      ];
+
+      for (const provider of providers) {
+        const identity = linked.get(provider.id);
+        const row = document.createElement("div");
+        row.className = "connected-account-row";
+
+        const copy = document.createElement("div");
+        copy.className = "connected-account-copy";
+        const name = document.createElement("strong");
+        name.textContent = provider.name;
+        const detail = document.createElement("span");
+        detail.textContent = identity
+          ? (identity.displayName || identity.email || "Connected")
+          : "Not connected";
+        copy.append(name, detail);
+
+        const action = identity ? document.createElement("button") : document.createElement("a");
+        action.className = "auth-btn alt connected-account-action";
+        if (identity) {
+          action.type = "button";
+          action.textContent = "Disconnect";
+          action.disabled = !hasAnotherMethod;
+          action.title = hasAnotherMethod
+            ? "Disconnect " + provider.name
+            : "Set a password or connect another provider first";
+          action.addEventListener("click", async () => {
+            if (!confirm("Disconnect " + provider.name + " from your WatermelonKatana account?")) return;
+            action.disabled = true;
+            try {
+              const unlinkResponse = await fetch("/api/auth/oauth/" + provider.id, {
+                method: "DELETE",
+              });
+              const unlinkData = await unlinkResponse.json();
+              if (!unlinkResponse.ok) throw new Error(unlinkData.message || "Could not disconnect account.");
+              setMsg(message, provider.name + " disconnected.", true);
+              await loadMobileConnectedAccounts();
+            } catch (error) {
+              setMsg(message, error.message, false);
+              action.disabled = false;
+            }
+          });
+        } else {
+          action.href = "/api/auth/oauth/" + provider.id + "/link";
+          action.textContent = "Connect";
+          action.setAttribute("aria-label", "Connect " + provider.name);
+        }
+
+        row.append(copy, action);
+        list.append(row);
+      }
+    } catch (error) {
+      console.error("Could not load connected accounts:", error);
+      list.textContent = error.message || "Could not load connected accounts.";
+    }
   }
 
   async function saveProfile(e) {
@@ -1820,9 +1929,14 @@ async function renderNotifs() {
     if (f.elements.next.value !== f.elements.confirm.value) return setMsg(msg, "Passwords don\u2019t match.", false);
     setMsg(msg, "Saving…", true);
     try {
-      await jsonRequest("POST", "/api/auth/changePassword", { currentPassword: f.elements.current.value, newPassword: f.elements.next.value });
+      await jsonRequest("POST", "/api/auth/changePassword", {
+        currentPassword: f.elements.current ? f.elements.current.value : undefined,
+        newPassword: f.elements.next.value
+      });
       f.reset();
-      setMsg(msg, "Password changed.", true);
+      authData.user.hasPassword = true;
+      setMsg(msg, "Password saved.", true);
+      await loadMobileConnectedAccounts();
     } catch (err) {
       setMsg(msg, err.message, false);
     }
