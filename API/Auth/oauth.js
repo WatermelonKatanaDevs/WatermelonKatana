@@ -251,11 +251,11 @@ async function verifyIdToken(idToken, metadata, clientId, nonce, provider) {
   if (!signingKey) {
     keys = await getJwks(metadata.jwks_uri, true);
     signingKey = keys.find(key =>
-    key.kid === header.kid &&
-    key.kty === "RSA" &&
-    key.use === "sig" &&
-    (!key.alg || key.alg === "RS256")
-  );
+      key.kid === header.kid &&
+      key.kty === "RSA" &&
+      key.use === "sig" &&
+      (!key.alg || key.alg === "RS256")
+    );
   }
   if (!signingKey) throw new Error("The identity provider signing key could not be found.");
 
@@ -377,7 +377,7 @@ async function getProviderIdentity(provider, code, transaction, redirectUri) {
   return {
     providerUserId,
     email: String(claims.email || claims.preferred_username || "").toLowerCase(),
-    emailVerified: claims.email_verified === true,
+    emailVerified: claims.email_verified === true || claims.email_verified === "true",
     displayName: String(claims.name || claims.preferred_username || "").slice(0, 200),
   };
 }
@@ -608,7 +608,7 @@ async function registerOAuth(req, res) {
   }
 
   const username = typeof req.body.username === "string" ? req.body.username.trim() : "";
-  if (!req.body.acceptedTerms) {
+  if (req.body.acceptedTerms !== true) {
     clearFormToken(res);
     return res.status(400).json({ message: "You must agree to the Terms of Service." });
   }
