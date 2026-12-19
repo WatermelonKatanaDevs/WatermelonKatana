@@ -123,6 +123,11 @@ function appendQuery(path, key, value) {
   return path + separator + encodeURIComponent(key) + "=" + encodeURIComponent(value);
 }
 
+function callbackFailureRedirect(transaction, code) {
+  const target = transaction.mode === "link" ? "/preferences" : "/login";
+  return appendQuery(target, "oauthError", code);
+}
+
 async function requestJson(url, options) {
   const response = await fetch(url, {
     ...options,
@@ -218,6 +223,9 @@ async function verifyIdToken(idToken, metadata, clientId, nonce, provider) {
   const now = Math.floor(Date.now() / 1000);
   const audiences = Array.isArray(claims.aud) ? claims.aud : [claims.aud];
   if (!audiences.includes(clientId)) throw new Error("The identity provider token was issued for another application.");
+  if ((audiences.length > 1 || claims.azp) && claims.azp !== clientId) {
+    throw new Error("The identity provider token has an invalid authorized presenter.");
+  }
   if (!Number.isFinite(claims.exp) || claims.exp <= now) throw new Error("The identity provider token has expired.");
   if (!Number.isFinite(claims.iat) || claims.iat > now + 300) throw new Error("The identity provider token has an invalid issue time.");
   if (claims.nonce !== nonce) throw new Error("The identity provider nonce did not match the sign-in request.");
@@ -290,6 +298,7 @@ async function getProviderIdentity(provider, code, transaction, redirectUri) {
     return {
       providerUserId: String(profile.id),
       email: primaryEmail ? String(primaryEmail.email).toLowerCase() : "",
+      emailVerified: !!primaryEmail,
       displayName: String(profile.name || profile.login || "").slice(0, 200),
     };
   }
@@ -302,6 +311,7 @@ async function getProviderIdentity(provider, code, transaction, redirectUri) {
     return {
       providerUserId: claims.sub,
       email: typeof claims.email === "string" ? claims.email.toLowerCase() : "",
+      emailVerified: claims.email_verified === true,
       displayName: String(claims.name || claims.email || "").slice(0, 200),
     };
   }
@@ -310,6 +320,7 @@ async function getProviderIdentity(provider, code, transaction, redirectUri) {
   return {
     providerUserId,
     email: String(claims.email || claims.preferred_username || "").toLowerCase(),
+    emailVerified: claims.email_verified === true,
     displayName: String(claims.name || claims.preferred_username || "").slice(0, 200),
   };
 }
@@ -422,7 +433,7 @@ async function callback(req, res) {
     return res.redirect("/login?oauthError=invalid_transaction");
   }
   if (req.query.error || typeof req.query.code !== "string") {
-    return res.redirect(appendQuery(transaction.redirectTo, "oauthError", "cancelled"));
+    return res.redirect(callbackFailureRedirect(transaction, "cancelled"));
   }
 
   try {
@@ -460,6 +471,7 @@ async function callback(req, res) {
           provider,
           providerUserId: identity.providerUserId,
           email: identity.email,
+          emailVerified: identity.emailVerified,
           displayName: identity.displayName,
         });
       }
@@ -493,7 +505,7 @@ async function callback(req, res) {
     return res.redirect("/register?oauth=1");
   } catch (error) {
     console.error("[OAuth] " + provider + " callback failed:", error);
-    return res.redirect(appendQuery(transaction.redirectTo, "oauthError", "failed"));
+    return res.redirect(callbackFailureRedirect(transaction, "failed"));
   }
 }
 
@@ -541,6 +553,7 @@ async function registerOAuth(req, res) {
       provider: pending.provider,
       providerUserId: pending.providerUserId,
       email: pending.email || "",
+      emailVerified: pending.emailVerified === true,
       displayName: pending.displayName || "",
     });
     issueUserSession(res, user);
