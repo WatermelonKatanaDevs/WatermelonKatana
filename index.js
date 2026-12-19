@@ -122,6 +122,12 @@ app.use(limiter);
 app.use((req, res, next) => {
   if (!req.path.startsWith("/api/")) return next();
   if (req.path.startsWith("/api/media/get/")) return next();
+  // OAuth callbacks are cross-site top-level redirects. Their state, PKCE,
+  // and provider-token checks are performed by the OAuth callback handler.
+  if (
+    req.method === "GET" &&
+    /^\/api\/auth\/oauth\/(github|google|microsoft)\/callback$/.test(req.path)
+  ) return next();
   const site = req.headers["sec-fetch-site"];
   const dest = req.headers["sec-fetch-dest"];
   if (site && site !== "same-origin" && site !== "none") {
