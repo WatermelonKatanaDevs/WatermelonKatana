@@ -426,7 +426,7 @@ function buildAuthorizationUrl(provider, credentials, metadata, transaction) {
   return url.href;
 }
 
-async function startOAuth(req, res) {
+async function startOAuth(req, res, mode) {
   const provider = String(req.params.provider || "").toLowerCase();
   const credentials = getProvider(provider);
   if (!credentials) {
@@ -434,7 +434,6 @@ async function startOAuth(req, res) {
   }
 
   try {
-    const mode = req.path.endsWith("/link") ? "link" : "login";
     const userId = mode === "link" ? res.locals.userToken?.id : "";
     const redirectTo = mode === "link"
       ? "/preferences?accounts=linked"
@@ -732,12 +731,12 @@ async function unlinkIdentity(req, res) {
 }
 
 function startLogin(req, res) {
-  return startOAuth(req, res);
+  return startOAuth(req, res, "login");
 }
 
 function startLink(req, res) {
   if (!requireRecentAuthentication(req, res, true)) return;
-  return startOAuth(req, res);
+  return startOAuth(req, res, "link");
 }
 
 module.exports = {
