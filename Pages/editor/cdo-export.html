@@ -1159,12 +1159,8 @@ function rewriteGameLabProjectAssetReferences(projectCode, projectId, assetPaths
         if (!projectJson || typeof projectJson !== 'object') throw new Error('Code.org returned an invalid project source.');
 
         const archiveName = createProjectArchiveName(channel.name, projectType, projectId);
-        const originalProjectJson = JSON.parse(JSON.stringify(projectJson));
         const runtimeProjectJson = JSON.parse(JSON.stringify(projectJson));
-        const files = projectType === 'gamelab' ? [] : [
-          { name: 'main.json', data: inlineJson(originalProjectJson) },
-          { name: 'channel.json', data: inlineJson(channel) }
-        ];
+        const files = [];
 
         updateStatus('Fetching the Node.js project server…', 7);
         const nodeServer = await fetchFirstAvailableText(
