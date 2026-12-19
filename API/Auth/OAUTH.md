@@ -28,6 +28,8 @@ Register the exact callback URL for each provider:
 
 The same callback path is used for ordinary sign-in and account linking. The OAUTH_BASE_URL origin must match the registered host.
 
+For Microsoft, configure the app registration to support the account types you intend to allow. The current implementation uses the common v2.0 authority and accepts both organizational and personal Microsoft accounts. Register the callback as a Web redirect URI.
+
 ## Account behavior
 
 - A provider identity is identified by its immutable provider subject, not by its email address or display name.
@@ -37,6 +39,7 @@ The same callback path is used for ordinary sign-in and account linking. The OAU
 - An identity already linked to another WatermelonKatana account cannot be linked again.
 - A provider can be linked only once to a given WatermelonKatana account.
 - The last available sign-in method cannot be disconnected.
+- OAuth-only users must set a password before using the existing password-confirmed self-deletion flow.
 - Linking and disconnecting require a recent WatermelonKatana sign-in (within ten minutes).
 
 ## Database indexes
