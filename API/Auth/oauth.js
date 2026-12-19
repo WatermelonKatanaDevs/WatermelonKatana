@@ -597,6 +597,10 @@ async function registerOAuth(req, res) {
     Date.now() - pending.createdAt > OAUTH_REGISTRATION_AGE ||
     !PROVIDER_ENV[pending.provider]
   ) {
+    res.clearCookie(
+      "wk_oauth_registration",
+      cookieOptions(OAUTH_COOKIE_BASE + "register", 0)
+    );
     clearFormToken(res);
     return res.status(400).json({
       message: "Your external sign-in has expired. Please start again.",
