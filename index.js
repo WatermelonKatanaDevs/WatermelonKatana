@@ -244,14 +244,20 @@ function send404(req, res) {
 
 app.get("/dashboard", (req, res) => res.sendFile(cldir + "/dashboard.html")); // Dashboard page
 app.get("/preferences", (req, res) => sendMobilePage(req, res, "/users/profile/preferences.html")); // Preferences page
-app.get("/profile", (req, res) => {
+app.get("/profile", (req, res, next) => {
+  if (isMobileRequest(req)) return makeFormToken(req, res, next);
+  return next();
+}, (req, res) => {
   if (isMobileRequest(req)) return res.sendFile(cldir + "/mobile/mobile.html");
   return res.redirect("/profile/edit");
 }); // Mobile profile tab; desktop users use the existing profile editor
 app.get("/register", makeFormToken, (req, res) => res.sendFile(cldir + "/users/auth/register.html")); // Registration page
 app.get("/login", (req, res) => res.sendFile(cldir + "/users/auth/login.html"));
 
-app.get("/", (req, res) => sendMobilePage(req, res, "/home.html"));
+app.get("/", (req, res, next) => {
+  if (isMobileRequest(req)) return makeFormToken(req, res, next);
+  return next();
+}, (req, res) => sendMobilePage(req, res, "/home.html"));
 
 
 /**
