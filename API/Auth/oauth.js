@@ -128,6 +128,22 @@ function callbackFailureRedirect(transaction, code) {
   return appendQuery(target, "oauthError", code);
 }
 
+function sendSameOriginRedirect(res, destination) {
+  const target = sanitizeRedirect(destination, "/");
+  const scriptTarget = JSON.stringify(target).replace(/</g, "\\u003c");
+  const htmlTarget = target.replace(/&/g, "&amp;").replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+
+  return res.status(200).set("Cache-Control", "no-store").type("html").send(
+    "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\">" +
+    "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">" +
+    "<title>Signing in | WatermelonKatana</title></head><body>" +
+    "<p>Continuing to <a href=\"" + htmlTarget + "\">WatermelonKatana</a>…</p>" +
+    "<script>window.location.replace(" + scriptTarget + ");</script>" +
+    "</body></html>"
+  );
+}
+
 function clearFormToken(res) {
   if (typeof res.locals.clearCookie === "function") res.locals.clearCookie();
 }
@@ -444,10 +460,10 @@ async function callback(req, res) {
   clearTransactionCookie(res, provider);
 
   if (!transaction) {
-    return res.redirect("/login?oauthError=invalid_transaction");
+    return sendSameOriginRedirect(res, "/login?oauthError=invalid_transaction");
   }
   if (req.query.error || typeof req.query.code !== "string") {
-    return res.redirect(callbackFailureRedirect(transaction, "cancelled"));
+    return sendSameOriginRedirect(res, callbackFailureRedirect(transaction, "cancelled"));
   }
 
   try {
@@ -460,36 +476,52 @@ async function callback(req, res) {
 
     if (transaction.mode === "link") {
       const user = await Users.findById(transaction.userId);
-      if (!user) return res.redirect("/login?oauthError=account_unavailable");
+      if (!user) {
+        return sendSameOriginRedirect(res, "/login?oauthError=account_unavailable");
+      }
 
       const existingIdentity = await AuthIdentity.findOne({
         provider,
         providerUserId: identity.providerUserId,
       });
       if (existingIdentity && String(existingIdentity.userId) !== String(user._id)) {
-        return res.redirect("/preferences?oauthError=identity_in_use");
+        return sendSameOriginRedirect(res, "/preferences?oauthError=identity_in_use");
       }
 
       const currentProviderIdentity = await AuthIdentity.findOne({
         userId: user._id,
         provider,
       });
-      if (currentProviderIdentity &&
-          String(currentProviderIdentity.providerUserId) !== identity.providerUserId) {
-        return res.redirect("/preferences?oauthError=provider_already_linked");
+      if (
+        currentProviderIdentity &&
+        String(currentProviderIdentity.providerUserId) !== identity.providerUserId
+      ) {
+        return sendSameOriginRedirect(res, "/preferences?oauthError=provider_already_linked");
       }
 
       if (!existingIdentity) {
-        await AuthIdentity.create({
-          userId: user._id,
-          provider,
-          providerUserId: identity.providerUserId,
-          email: identity.email,
-          emailVerified: identity.emailVerified,
-          displayName: identity.displayName,
-        });
+        try {
+          await AuthIdentity.create({
+            userId: user._id,
+            provider,
+            providerUserId: identity.providerUserId,
+            email: identity.email,
+            emailVerified: identity.emailVerified,
+            displayName: identity.displayName,
+          });
+        } catch (error) {
+          // Unique indexes are the final arbiter for simultaneous link attempts.
+          if (error.code !== 11000) throw error;
+          const linkedIdentity = await AuthIdentity.findOne({
+            provider,
+            providerUserId: identity.providerUserId,
+          });
+          if (!linkedIdentity || String(linkedIdentity.userId) !== String(user._id)) {
+            return sendSameOriginRedirect(res, "/preferences?oauthError=identity_in_use");
+          }
+        }
       }
-      return res.redirect(transaction.redirectTo);
+      return sendSameOriginRedirect(res, transaction.redirectTo);
     }
 
     const existingIdentity = await AuthIdentity.findOne({
@@ -500,13 +532,14 @@ async function callback(req, res) {
       const user = await Users.findById(existingIdentity.userId);
       if (!user) throw new Error("The linked WatermelonKatana account no longer exists.");
       issueUserSession(res, user);
-      return res.redirect(transaction.redirectTo);
+      return sendSameOriginRedirect(res, transaction.redirectTo);
     }
 
     const pendingRegistration = {
       provider,
       providerUserId: identity.providerUserId,
       email: identity.email,
+      emailVerified: identity.emailVerified,
       displayName: identity.displayName,
       redirectTo: transaction.redirectTo,
       createdAt: Date.now(),
@@ -516,10 +549,10 @@ async function callback(req, res) {
       signPayload(pendingRegistration),
       cookieOptions(OAUTH_COOKIE_BASE + "register", OAUTH_REGISTRATION_AGE)
     );
-    return res.redirect("/register?oauth=1");
+    return sendSameOriginRedirect(res, "/register?oauth=1");
   } catch (error) {
     console.error("[OAuth] " + provider + " callback failed:", error);
-    return res.redirect(callbackFailureRedirect(transaction, "failed"));
+    return sendSameOriginRedirect(res, callbackFailureRedirect(transaction, "failed"));
   }
 }
 
