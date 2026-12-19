@@ -232,6 +232,9 @@ async function verifyIdToken(idToken, metadata, clientId, nonce, provider) {
   }
   if (!Number.isFinite(claims.exp) || claims.exp <= now) throw new Error("The identity provider token has expired.");
   if (!Number.isFinite(claims.iat) || claims.iat > now + 300) throw new Error("The identity provider token has an invalid issue time.");
+  if (claims.nbf !== undefined && (!Number.isFinite(claims.nbf) || claims.nbf > now)) {
+    throw new Error("The identity provider token is not valid yet.");
+  }
   if (claims.nonce !== nonce) throw new Error("The identity provider nonce did not match the sign-in request.");
   if (typeof claims.sub !== "string" || !claims.sub) throw new Error("The identity provider token has no subject.");
 
@@ -365,7 +368,9 @@ function buildAuthorizationUrl(provider, credentials, metadata, transaction) {
   } else {
     url.searchParams.set("scope", "openid profile email");
     url.searchParams.set("nonce", transaction.nonce);
-    if (provider === "google") url.searchParams.set("prompt", "select_account");
+    if (provider === "google" || provider === "microsoft") {
+      url.searchParams.set("prompt", "select_account");
+    }
   }
 
   return url.href;
