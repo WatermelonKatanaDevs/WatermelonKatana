@@ -368,7 +368,7 @@ async function getProviderIdentity(provider, code, transaction, redirectUri) {
     return {
       providerUserId: claims.sub,
       email: typeof claims.email === "string" ? claims.email.toLowerCase() : "",
-      emailVerified: claims.email_verified === true,
+      emailVerified: claims.email_verified === true || claims.email_verified === "true",
       displayName: String(claims.name || claims.email || "").slice(0, 200),
     };
   }
