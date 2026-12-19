@@ -128,6 +128,10 @@ function callbackFailureRedirect(transaction, code) {
   return appendQuery(target, "oauthError", code);
 }
 
+function clearFormToken(res) {
+  if (typeof res.locals.clearCookie === "function") res.locals.clearCookie();
+}
+
 async function requestJson(url, options) {
   const response = await fetch(url, {
     ...options,
@@ -522,6 +526,7 @@ async function registerOAuth(req, res) {
     Date.now() - pending.createdAt > OAUTH_REGISTRATION_AGE ||
     !PROVIDER_ENV[pending.provider]
   ) {
+    clearFormToken(res);
     return res.status(400).json({
       message: "Your external sign-in has expired. Please start again.",
     });
@@ -529,19 +534,23 @@ async function registerOAuth(req, res) {
 
   const username = typeof req.body.username === "string" ? req.body.username.trim() : "";
   if (!req.body.acceptedTerms) {
+    clearFormToken(res);
     return res.status(400).json({ message: "You must agree to the Terms of Service." });
   }
   if (!/^[\w\d_-]{1,100}$/.test(username)) {
+    clearFormToken(res);
     return res.status(400).json({
       message: "Username can only contain letters, numbers, and underscores.",
     });
   }
   if (/anon-[\w\d]{4,12}/i.test(username)) {
+    clearFormToken(res);
     return res.status(400).json({
       message: "Username cannot closely follow Anonymous aliases such as anon-xxxxxx.",
     });
   }
   if (Profanity.isProfane(username)) {
+    clearFormToken(res);
     return res.status(400).json({
       message: "Oh no! This violates our TOS, please try another name.",
     });
@@ -566,7 +575,7 @@ async function registerOAuth(req, res) {
       "wk_oauth_registration",
       cookieOptions(OAUTH_COOKIE_BASE + "register", 0)
     );
-    if (typeof res.locals.clearCookie === "function") res.locals.clearCookie();
+    clearFormToken(res);
 
     return res.status(201).json({
       message: "User successfully created",
@@ -578,6 +587,7 @@ async function registerOAuth(req, res) {
     if (user) await Users.deleteOne({ _id: user._id }).catch(cleanupError => {
       console.error("[OAuth] Could not remove incomplete account:", cleanupError);
     });
+    clearFormToken(res);
     return res.status(400).json({
       message: "User not successfully created",
       error: error.code === 11000
