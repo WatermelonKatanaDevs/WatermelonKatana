@@ -3,84 +3,170 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Register | WatermelonKatana</title>
+  <title>Create an account | WatermelonKatana</title>
   <link rel="stylesheet" type="text/css" href="/styles/style.css">
+  <link rel="stylesheet" type="text/css" href="/styles/auth.css">
   <script src="/scripts/HtmlSanitizer.js"></script>
   <script src="/scripts/markdown.js"></script>
   <script src="/scripts/script.js"></script>
 </head>
-<body>
+<body class="auth-page">
   <script src="/scripts/navbar.js"></script>
-  
-  <h1>Register</h1>
-  <div class="error" style="background-color: red; color: white"></div>
-  <form id="registerForm">
-    <br>
-    <label for="username">Username</label><br>
-    <input type="text" id="username" required/><br>
-    <label for="password">Password</label><br>
-    <input type="password" id="password" required><br>
-    <label for="password2">Repeat Password</label><br>
-    <input type="password" id="password2" required><br>
-    <input type="checkbox" id="agreedTos" required>
-    <label for="agreedTos" style="padding-bottom: 10px">
-      <p>I agree to the <a href="/faq?page=terms_of_service">Terms of Service</a></p>
-    </label><br>
-    <input type="submit" value="Register"><br>
-  </form>
 
-  <div style="position: relative; top: 20px">
-    Already have an account?
-    <a href="/login">Login</a>
-  </div>
+  <main class="auth-shell">
+    <div class="auth-mark">WatermelonKatana</div>
+    <h1 class="auth-heading" id="pageHeading">Create your account</h1>
+    <p class="auth-description" id="pageDescription">Join the community and start sharing what you make.</p>
+
+    <div class="auth-error" role="alert" aria-live="polite"></div>
+
+    <div class="auth-providers" id="oauthProviders" aria-label="Create an account with another service">
+      <a class="auth-provider-button" id="googleSignIn" href="/api/auth/oauth/google">
+        <span class="auth-provider-icon" aria-hidden="true">
+          <svg viewBox="0 0 48 48">
+            <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>
+            <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.73 7.18l7.65 5.93c4.46-4.12 7.12-10.18 7.12-17.58z"/>
+            <path fill="#FBBC05" d="M10.54 28.59A14.4 14.4 0 0 1 9.75 24c0-1.59.27-3.13.76-4.59l-7.98-6.19A23.9 23.9 0 0 0 0 24c0 3.88.93 7.55 2.56 10.78l7.98-6.19z"/>
+            <path fill="#34A853" d="M24 48c6.47 0 11.91-2.13 15.87-5.82l-7.65-5.93c-2.13 1.43-4.85 2.27-8.22 2.27-6.26 0-11.57-4.22-13.46-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/>
+          </svg>
+        </span>
+        Continue with Google
+      </a>
+      <a class="auth-provider-button" id="githubSignIn" href="/api/auth/oauth/github">
+        <span class="auth-provider-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="currentColor">
+            <path d="M12 .9a11.1 11.1 0 0 0-3.51 21.63c.55.1.76-.24.76-.54v-2.1c-3.1.68-3.75-1.32-3.75-1.32-.5-1.29-1.24-1.63-1.24-1.63-1.01-.69.08-.68.08-.68 1.12.08 1.71 1.15 1.71 1.15 1 .1.75 1.25 2.8 1.24.1-.72.39-1.21.71-1.49-2.47-.28-5.07-1.24-5.07-5.51 0-1.22.44-2.21 1.15-2.99-.12-.28-.5-1.42.11-2.95 0 0 .94-.3 3.05 1.14a10.6 10.6 0 0 1 5.55 0c2.11-1.43 3.05-1.14 3.05-1.14.61 1.53.23 2.67.11 2.95.72.78 1.15 1.77 1.15 2.99 0 4.28-2.61 5.23-5.09 5.5.4.35.76 1.03.76 2.08v3.08c0 .3.2.65.77.54A11.1 11.1 0 0 0 12 .9z"/>
+          </svg>
+        </span>
+        Continue with GitHub
+      </a>
+      <a class="auth-provider-button" id="microsoftSignIn" href="/api/auth/oauth/microsoft">
+        <span class="auth-provider-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24">
+            <path fill="#F25022" d="M1 1h10.5v10.5H1z"/>
+            <path fill="#7FBA00" d="M12.5 1H23v10.5H12.5z"/>
+            <path fill="#00A4EF" d="M1 12.5h10.5V23H1z"/>
+            <path fill="#FFB900" d="M12.5 12.5H23V23H12.5z"/>
+          </svg>
+        </span>
+        Continue with Microsoft
+      </a>
+    </div>
+
+    <div class="auth-divider" id="authDivider">OR</div>
+
+    <div class="auth-notice auth-hidden" id="oauthNotice">
+      Your external account is verified. Choose a WatermelonKatana username and accept the Terms of Service to finish creating your account.
+    </div>
+
+    <form id="registerForm" class="auth-form">
+      <label for="username">Username</label>
+      <input type="text" id="username" name="username" autocomplete="username" maxlength="100" required>
+
+      <div class="password-field">
+        <label for="password">Password</label>
+        <input type="password" id="password" name="password" autocomplete="new-password" required>
+      </div>
+      <div class="password-field">
+        <label for="password2">Repeat password</label>
+        <input type="password" id="password2" name="password2" autocomplete="new-password" required>
+      </div>
+
+      <div class="auth-terms">
+        <input type="checkbox" id="agreedTos" required>
+        <label for="agreedTos">I agree to the <a href="/faq?page=terms_of_service" target="_blank" rel="noopener">Terms of Service</a>.</label>
+      </div>
+      <input class="auth-submit" type="submit" value="Create account">
+    </form>
+
+    <div class="auth-links">
+      <span>Already have an account? <a href="/login">Sign in</a></span>
+    </div>
+  </main>
 
   <script>
-    const form = document.querySelector('#registerForm');
-    const username = document.querySelector('#username');
-    const password = document.querySelector('#password');
-    const password2 = document.querySelector('#password2');
-    const agreedTos = document.querySelector('#agreedTos');
-    const display = document.querySelector('.error');
+    const form = document.querySelector("#registerForm");
+    const username = document.querySelector("#username");
+    const password = document.querySelector("#password");
+    const password2 = document.querySelector("#password2");
+    const agreedTos = document.querySelector("#agreedTos");
+    const display = document.querySelector(".auth-error");
     const params = new URLSearchParams(location.search);
+    const oauthMode = params.get("oauth") === "1";
 
-    setInterval(function exchangeCookie() { fetch(location.href) }, 84e4);
+    function getSafeRedirect(value) {
+      return value && value.startsWith("/") && !value.startsWith("//") && !value.includes("\\")
+        ? value
+        : "/";
+    }
 
-    form.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      // Clear previous errors
-      display.textContent = '';
-      display.style.padding = "0px";
+    const redirect = getSafeRedirect(params.get("redir"));
+    for (const provider of ["google", "github", "microsoft"]) {
+      document.querySelector("#" + provider + "SignIn").href =
+        "/api/auth/oauth/" + provider + "?redir=" + encodeURIComponent(redirect);
+    }
 
-      // Check if passwords match
-      if (password.value !== password2.value) {
-        return display.textContent = 'Passwords do not match.';
-      }
+    if (oauthMode) {
+      document.querySelector("#pageHeading").textContent = "Finish creating your account";
+      document.querySelector("#pageDescription").textContent = "One last step before you join WatermelonKatana.";
+      document.querySelector("#oauthProviders").classList.add("auth-hidden");
+      document.querySelector("#authDivider").classList.add("auth-hidden");
+      document.querySelector("#oauthNotice").classList.remove("auth-hidden");
+      document.querySelectorAll(".password-field").forEach(field => {
+        field.classList.add("auth-hidden");
+      });
+      password.required = false;
+      password2.required = false;
+    }
 
-      // Check if Terms of Service checkbox is checked
+    const oauthErrors = {
+      invalid_transaction: "That sign-in attempt expired or could not be verified. Please try again.",
+      cancelled: "Sign-in was cancelled.",
+      failed: "The provider could not authenticate your account. Please try again.",
+      identity_in_use: "That external account is already connected to another WatermelonKatana account.",
+    };
+    if (oauthErrors[params.get("oauthError")]) {
+      display.textContent = oauthErrors[params.get("oauthError")];
+    }
+
+    setInterval(() => fetch(location.href), 14 * 60 * 1000);
+
+    form.addEventListener("submit", async event => {
+      event.preventDefault();
+      display.textContent = "";
+
       if (!agreedTos.checked) {
-        return display.textContent = 'You must agree to the Terms of Service.';
+        display.textContent = "You must agree to the Terms of Service.";
+        return;
+      }
+      if (!oauthMode && password.value !== password2.value) {
+        display.textContent = "Passwords do not match.";
+        return;
       }
 
       try {
-        const res = await fetch('/api/auth/register', {
-          method: 'POST',
-          body: JSON.stringify({ username: username.value, password: password.value }),
-          headers: { 'Content-Type': 'application/json' }
-        });
+        const response = await fetch(
+          oauthMode ? "/api/auth/oauth/register" : "/api/auth/register",
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              username: username.value,
+              password: oauthMode ? undefined : password.value,
+              acceptedTerms: agreedTos.checked,
+            }),
+          }
+        );
+        const data = await response.json();
 
-        const data = await res.json();
-
-        if (res.status === 400 || res.status === 401) {
-          display.style.padding = "5px";
-          return display.textContent = data.message + '. ' + (data.error ? data.error : 'Error has not been logged. Please contact us');
+        if (!response.ok) {
+          display.textContent = data.message + (data.error ? ". " + data.error : "");
+          return;
         }
-
-        // Redirect on successful registration
-        var redirect = params.get("redir") || "/";
-        location.assign(redirect);
-      } catch (err) {
-        console.error(err.message);
-        display.textContent = 'An error occurred. Please try again later.';
+        location.assign(data.redirect || redirect);
+      } catch (error) {
+        console.error("Registration failed:", error);
+        display.textContent = "Could not reach WatermelonKatana. Please try again.";
       }
     });
   </script>
