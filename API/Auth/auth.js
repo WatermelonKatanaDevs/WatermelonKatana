@@ -57,44 +57,58 @@ function sanitizeflair(flair) {
     banner: sanitizeflairpart(flair.banner, true),
   };
 }
-exports.register = async (req, res, next) => {
-  const { username, password } = req.body;
+exports.issueUserSession = function (res, user) {
+  const maxAge = 3 * 60 * 60;
+  const token = jwt.sign(
+    { id: user._id, username: user.username, role: user.role },
+    jwtSecret,
+    { expiresIn: maxAge }
+  );
+  res.cookie("jwt", token, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "strict",
+    maxAge: maxAge * 1000,
+  });
+  return token;
+};
+
+exports.register = async (req, res) => {
+  const username = typeof req.body.username === "string" ? req.body.username.trim() : "";
+  const password = req.body.password;
   try {
-    if (!username.match(/^[\w\d_-]+$/)) throw ({ message: "Username can only contain letters, numbers, and underscores" });
-    if(username.match(/anon-[\w\d]{4,12}/)) {throw ({message: "Username cannot closely follow Anonymous aliases \"anon-xxxxxx\""})}
-    if (password.length < 8) throw ({ message: "Password must be at least 8 characters" });
-    if (Profanity.isProfane(username)) { throw ({ message: "Oh no! This violates our TOS, please try another name" }) }
-    var hash = await bcrypt.hash(password, 10);
-    const user = await Users.create({
-      username,
-      password: hash,
-      joinedAt: Date.now(),
-    });
-    const maxAge = 3 * 60 * 60; // 3hrs
-    const token = jwt.sign(
-      { id: user._id, username, role: user.role },
-      jwtSecret,
-      {
-        expiresIn: maxAge,
-      }
-    );
-    res.cookie("jwt", token, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "strict",
-      maxAge: maxAge * 1000,
-    });
+    if (req.body.acceptedTerms !== true) {
+      return res.status(400).json({ message: "You must agree to the Terms of Service." });
+    }
+    if (!/^[\w\d_-]{1,100}$/.test(username)) {
+      throw { message: "Username can only contain letters, numbers, and underscores" };
+    }
+    if (/anon-[\w\d]{4,12}/i.test(username)) {
+      throw { message: "Username cannot closely follow Anonymous aliases \"anon-xxxxxx\"" };
+    }
+    if (typeof password !== "string" || password.length < 8) {
+      throw { message: "Password must be at least 8 characters" };
+    }
+    if (Profanity.isProfane(username)) {
+      throw { message: "Oh no! This violates our TOS, please try another name" };
+    }
+
+    const hash = await bcrypt.hash(password, 10);
+    const user = await Users.create({ username, password: hash, joinedAt: Date.now() });
+    exports.issueUserSession(res, user);
     res.locals.clearCookie();
-    res.status(201).json({
+    return res.status(201).json({
       message: "User successfully created",
       user: user._id,
       role: user.role,
     });
   } catch (error) {
-    res.locals.clearCookie();
-    res.status(400).json({
+    if (typeof res.locals.clearCookie === "function") res.locals.clearCookie();
+    return res.status(400).json({
       message: "User not successfully created",
-      error: error.message.includes("E11000") ? "as there is an account already with this name" : error.message,
+      error: error.code === 11000
+        ? "as there is an account already with this name"
+        : error.message,
     });
   }
 };
@@ -108,24 +122,10 @@ exports.login = async (req, res, next) => {
   });
   try {
     const user = await Users.findOne({ username: String(username) });
-    if (!user) return res.status(400).json({ message: "Login not successful" });
-    // comparing given password with hashed password
-    var result = await bcrypt.compare(password, user.password);
+    if (!user || !user.password) return res.status(400).json({ message: "Login not successful" });
+    const result = await bcrypt.compare(password, user.password);
     if (!result) return res.status(400).json({ message: "Login not successful" });
-    const maxAge = 3 * 60 * 60;
-    const token = jwt.sign(
-      { id: user._id, username, role: user.role },
-      jwtSecret,
-      {
-        expiresIn: maxAge, // 3hrs in sec
-      }
-    );
-    res.cookie("jwt", token, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "strict",
-      maxAge: maxAge * 1000, // 3hrs in ms
-    });
+    exports.issueUserSession(res, user);
     res.status(201).json({
       message: "User successfully Logged in",
       user: user._id,
@@ -249,6 +249,8 @@ async function cleanDeleteUser(res, user) {
     }
   }
 
+  const AuthIdentity = require("../../Database/model/AuthIdentity");
+  await AuthIdentity.deleteMany({ userId: user._id });
   await Users.deleteOne({ _id: user._id });
   //await user.remove();
   res.status(200).json({ message: 'User successfully deleted', user: user.pack(true) });
@@ -351,8 +353,8 @@ exports.changePassword = async (req, res, next) => {
   const { currentPassword, newPassword } = req.body;
   const userId = res.locals.userToken?.id;
 
-  if (!userId || !currentPassword || !newPassword) return res.status(400).json({
-    message: "User ID, current password, and new password are required",
+  if (!userId || !newPassword) return res.status(400).json({
+    message: "User ID and new password are required",
   });
 
   if (newPassword.length < 8) return res.status(400).json({
@@ -365,10 +367,15 @@ exports.changePassword = async (req, res, next) => {
       message: "User not found",
     });
 
-    const isMatch = await bcrypt.compare(currentPassword, user.password);
-    if (!isMatch) return res.status(400).json({
-      message: "Current password is incorrect",
-    });
+    if (user.password) {
+      if (!currentPassword) return res.status(400).json({
+        message: "Current password is required",
+      });
+      const isMatch = await bcrypt.compare(currentPassword, user.password);
+      if (!isMatch) return res.status(400).json({
+        message: "Current password is incorrect",
+      });
+    }
 
     const hash = await bcrypt.hash(newPassword, 10);
     user.password = hash;
