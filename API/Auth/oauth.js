@@ -144,7 +144,12 @@ function sendSameOriginRedirect(res, destination) {
   const htmlTarget = target.replace(/&/g, "&amp;").replace(/</g, "&lt;")
     .replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 
-  return res.status(200).set("Cache-Control", "no-store").type("html").send(
+  return res.status(200).set({
+    "Cache-Control": "no-store",
+    "Referrer-Policy": "no-referrer",
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+  }).type("html").send(
     "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\">" +
     "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">" +
     "<title>Signing in | WatermelonKatana</title></head><body>" +
