@@ -20,6 +20,10 @@ const AuthIdentitySchema = new Mongoose.Schema({
     default: "",
     maxlength: 500,
   },
+  emailVerified: {
+    type: Boolean,
+    default: false,
+  },
   displayName: {
     type: String,
     default: "",
