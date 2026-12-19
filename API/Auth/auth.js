@@ -266,6 +266,9 @@ exports.deleteSelf = async (req, res, next) => {
       message: "User not found",
     });
 
+    if (!user.password) return res.status(400).json({
+      message: "Set a password before deleting an OAuth-only account.",
+    });
     const isMatch = await bcrypt.compare(confirmationPswd, user.password);
     if (!isMatch) return res.status(400).json({
       message: "Confirmation password is incorrect",
