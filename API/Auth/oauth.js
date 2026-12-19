@@ -412,13 +412,18 @@ function readTransaction(req, provider) {
   return transaction;
 }
 
-function requireRecentAuthentication(req, res) {
+function requireRecentAuthentication(req, res, redirectToLogin) {
   const issuedAt = Number(res.locals.userToken?.iat || 0);
   const age = Date.now() / 1000 - issuedAt;
   if (!issuedAt || age < 0 || age > 10 * 60) {
-    res.status(403).json({
-      message: "Please sign in again before changing your connected accounts.",
-    });
+    if (redirectToLogin) {
+      const destination = encodeURIComponent("/preferences");
+      res.redirect("/login?redir=" + destination + "&reauth=1");
+    } else {
+      res.status(403).json({
+        message: "Please sign in again before changing your connected accounts.",
+      });
+    }
     return false;
   }
   return true;
@@ -596,7 +601,9 @@ async function listIdentities(req, res) {
       identities: identities.map(identity => ({
         provider: identity.provider,
         email: identity.email,
+        emailVerified: identity.emailVerified,
         displayName: identity.displayName,
+        emailVerified: identity.emailVerified,
         linkedAt: identity.linkedAt,
       })),
     });
@@ -642,7 +649,7 @@ function startLogin(req, res) {
 }
 
 function startLink(req, res) {
-  if (!requireRecentAuthentication(req, res)) return;
+  if (!requireRecentAuthentication(req, res, true)) return;
   return startOAuth(req, res);
 }
 
