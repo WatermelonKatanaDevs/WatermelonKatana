@@ -185,6 +185,13 @@ async function getOidcMetadata(provider) {
   ) {
     throw new Error("The OAuth provider discovery document is incomplete.");
   }
+  // Microsoft's tenant-independent discovery document publishes endpoint
+  // templates. Use the common authority for the authorization-code exchange.
+  if (provider === "microsoft") {
+    metadata.authorization_endpoint = metadata.authorization_endpoint.replace(/\\{tenant\\}/gi, "common");
+    metadata.token_endpoint = metadata.token_endpoint.replace(/\\{tenant\\}/gi, "common");
+    metadata.jwks_uri = metadata.jwks_uri.replace(/\\{tenant\\}/gi, "common");
+  }
 
   metadataCache.set(provider, {
     value: metadata,
@@ -259,11 +266,17 @@ async function verifyIdToken(idToken, metadata, clientId, nonce, provider) {
       throw new Error("The Google identity token has an invalid issuer.");
     }
   } else if (provider === "microsoft") {
-    if (typeof claims.tid !== "string" || !/^[0-9a-f-]{36}$/i.test(claims.tid)) {
+    if (
+      typeof claims.tid !== "string" ||
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(claims.tid)
+    ) {
       throw new Error("The Microsoft identity token has an invalid tenant.");
     }
-    const expectedIssuer = metadata.issuer.replace("{tenantid}", claims.tid);
-    if (claims.iss !== expectedIssuer) throw new Error("The Microsoft identity token has an invalid issuer.");
+    const expectedIssuer = metadata.issuer.replace(/\\{tenantid\\}/gi, claims.tid);
+    const expectedKeyIssuer = String(signingKey.issuer || "").replace(/\\{tenantid\\}/gi, claims.tid);
+    if (claims.iss !== expectedIssuer || claims.iss !== expectedKeyIssuer) {
+      throw new Error("The Microsoft identity token has an invalid issuer.");
+    }
     if (claims.ver !== "2.0") throw new Error("The Microsoft identity token has an unsupported version.");
   }
 
