@@ -824,3 +824,62 @@ html[data-theme="light"] .a2hs-actions button.alt { background: #e6e6e6; color: 
   border-radius: 50%;
   background: #00e676;
 }
+/* OAuth sign-in and linked account controls */
+.mobile-oauth-providers {
+  display: grid;
+  gap: 8px;
+  margin: 14px 0;
+}
+
+.mobile-auth-divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 18px 0;
+  color: var(--palette-text-viewed, #aaa);
+  font-size: .78rem;
+  font-weight: 700;
+  letter-spacing: .08em;
+}
+
+.mobile-auth-divider::before,
+.mobile-auth-divider::after {
+  content: "";
+  height: 1px;
+  flex: 1;
+  background: rgba(255, 255, 255, .14);
+}
+
+.connected-account-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 0;
+  border-top: 1px solid rgba(255, 255, 255, .1);
+}
+
+.connected-account-copy {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.connected-account-copy strong,
+.connected-account-copy span {
+  display: block;
+}
+
+.connected-account-copy span {
+  margin-top: 3px;
+  opacity: .7;
+  font-size: .82rem;
+}
+
+.connected-account-action {
+  width: auto;
+  min-width: 94px;
+  flex: 0 0 auto;
+  margin: 0;
+  padding: 9px 12px;
+  font-size: .82rem;
+}
