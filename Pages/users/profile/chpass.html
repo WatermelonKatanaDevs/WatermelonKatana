@@ -14,8 +14,10 @@
     <h1>Change Password Page</h1>
     <form>
       <div class="error" style="background-color: red;"></div><br>
-      <label for="oldpassword">Old Password</label><br>
-      <input type="password" id="oldpassword" required><br>
+      <div id="oldPasswordGroup">
+        <label for="oldpassword">Old Password</label><br>
+        <input type="password" id="oldpassword" autocomplete="current-password" required><br>
+      </div>
       <label for="newpassword">New Password</label><br>
       <input type="password" id="newpassword" required><br>
       <label for="newpassword2">Repeat New Password</label><br>
@@ -27,7 +29,23 @@
       const oldpassword = document.querySelector('#oldpassword')
       const newpassword = document.querySelector('#newpassword')
       const newpassword2 = document.querySelector('#newpassword2')
-      const display = document.querySelector('.error')
+      const display = document.querySelector('.error');
+      const oldPasswordGroup = document.querySelector("#oldPasswordGroup");
+      const submitButton = document.querySelector('input[type="submit"]');
+
+      (async () => {
+        try {
+          const auth = await getAuth();
+          if (auth.user && !auth.user.hasPassword) {
+            oldPasswordGroup.hidden = true;
+            oldpassword.required = false;
+            submitButton.value = "Set Password";
+            document.querySelector("h1").textContent = "Set Password";
+          }
+        } catch (error) {
+          console.error("Could not check password status:", error);
+        }
+      })();
   
      form.addEventListener('submit', async (e) => {
         e.preventDefault()
