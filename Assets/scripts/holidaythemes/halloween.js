@@ -1,6 +1,6 @@
 /*
  *   <script type="module">
- *     import { Halloween } from './halloween.js';
+ *     import { Halloween } from 'scripts/holidaythemes/halloween.js';
  *     const theme = Halloween.create();
  *   </script>
  */

@@ -1,6 +1,6 @@
 /* Vibecoded christmas lights for the christmas season.
  *   <script type="module">
- *     import { ChristmasLights } from './christmas-lights.min-classic.js';
+ *     import { ChristmasLights } from 'scripts/holidaythemes/winter.js';
  *     const lights = ChristmasLights.create();
  *   </script>
  *
