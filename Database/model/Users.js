@@ -41,6 +41,7 @@ const UserSchema = new Mongoose.Schema({
   email: {
     type: String,
     unique: true,
+    sparse: true,
     maxlength: 500,
   },
   password: {
