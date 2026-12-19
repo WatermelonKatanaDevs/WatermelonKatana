@@ -402,7 +402,7 @@
       }
 
       function rewriteProjectAssetReferences(value, projectId, assetPaths) {
-        const assetUrlPattern = /(?:https?:\/\/studio\.code\.org)?\/v3\/assets\/([^/?#"' )]+)\/([^?#"' )]+)/gi;
+        const assetUrlPattern = /(?:https?:\/\/studio\.code\.org)?\/v3\/assets\/([^/?#"' )]+)\/([^?#"' )&]+)/gi;
 
         if (typeof value === 'string') {
           return value.replace(assetUrlPattern, (match, assetProjectId, encodedFilename) => {
@@ -773,7 +773,7 @@
         return unicodeMap;
       }
 
-      async function renderAppLabScreen(projectHtml, runtimeFiles) {
+      async function renderAppLabScreen(projectHtml, runtimeFiles, projectId, assetPaths) {
         const page = new DOMParser().parseFromString(projectHtml || '', 'text/html');
         const icons = [...page.querySelectorAll('[data-canonical-image-url][data-image-type="icon"]')];
         if (icons.length) {
@@ -827,7 +827,7 @@
         const screens = [...page.querySelectorAll('div.screen')];
         if (!screens.length) throw new Error('Code.org returned App Lab HTML without any screens.');
         const markup = screens.map(screen => screen.outerHTML).join('\n');
-        return markup.replace(/(["'])(\/v3\/assets\/[^"']+)\1/g, '$1https://studio.code.org$2$1');
+        return rewriteProjectAssetReferences(markup, projectId, assetPaths);
       }
 
       function rewriteAppLabCss(css) {
@@ -1304,7 +1304,12 @@ function rewriteGameLabProjectAssetReferences(projectCode, projectId, assetPaths
           const runtimeFiles = await fetchAppLabRuntimeFiles(files, updateStatus);
 
           updateStatus('Preparing App Lab interface and icons…', 72);
-          const screenHtml = await renderAppLabScreen(runtimeProjectJson.html || '', runtimeFiles);
+          const screenHtml = await renderAppLabScreen(
+            runtimeProjectJson.html || '',
+            runtimeFiles,
+            projectId,
+            projectAssetPaths
+          );
           const projectLibraries = createProjectLibraries(runtimeProjectJson);
           files.push(
             { name: 'LIBRARY_LIST.js', data: createLibraryIndexScript(projectLibraries.paths) },
