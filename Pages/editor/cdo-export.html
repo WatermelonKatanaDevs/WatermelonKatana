@@ -646,13 +646,6 @@
         return new Blob([...localChunks, ...centralChunks, endRecord], { type: 'application/zip' });
       }
 
-      function rewriteTurboWarpRuntimeText(source) {
-        return source
-          .replace(/(["'])\/media\?u=/g, '$1https://proxy.watermelonkatana.workers.dev/?url=')
-          .replace(/(["'])\/xhr\?u=/g, '$1https://proxy.watermelonkatana.workers.dev/?url=')
-          .replace(/(["'])\/(blockly|fonts|assets|shared|script_assets|level_starter_assets)\//g, '$1https://studio.code.org/$2/');
-      }
-
       async function fetchFirstAvailableText(urls, description) {
         const errors = [];
         for (const url of urls) {
@@ -682,7 +675,7 @@
           throw new Error('The downloaded App Lab runtime bundle is incomplete or invalid.');
         }
 
-        const apiData = new TextEncoder().encode(rewriteTurboWarpRuntimeText(apiSource));
+        const apiData = new TextEncoder().encode(apiSource);
         updateStatus('App Lab runtime bundle downloaded (' +
           (apiData.byteLength / (1024 * 1024)).toFixed(1) + ' MiB).', 48);
 
@@ -702,20 +695,20 @@
         }
 
         const loaded = [{
-          name:'turbowarp/applab/applab-api.js',
+          name:'runner/applab-api.js',
           data:apiData
         }];
 
         for (const runtimeAsset of runtimeAssets) {
           let data = runtimeAsset.data;
-          if (runtimeAsset.relativePath === 'CSS/applab.css' ||
-              runtimeAsset.relativePath === 'CSS/style.css') {
+          let archivePath = 'runner/' + runtimeAsset.relativePath;
+          if (runtimeAsset.relativePath === 'CSS/applab.css') {
             data = new TextEncoder().encode(rewriteAppLabCss(new TextDecoder().decode(data)));
+            archivePath = 'runner/CSS/applab.css';
+          } else if (runtimeAsset.relativePath === 'CSS/style.css') {
+            archivePath = 'runner/CSS/style.css';
           }
-          loaded.push({
-            name:'turbowarp/applab/' + runtimeAsset.relativePath,
-            data
-          });
+          loaded.push({name:archivePath, data});
         }
 
         for (const runtimeFile of loaded) {
@@ -832,8 +825,9 @@
           }
         }
 
-        const screen = page.querySelector('div.screen');
-        const markup = screen ? screen.outerHTML : page.body.innerHTML;
+        const screens = [...page.querySelectorAll('div.screen')];
+        if (!screens.length) throw new Error('Code.org returned App Lab HTML without any screens.');
+        const markup = screens.map(screen => screen.outerHTML).join('\n');
         return markup.replace(/(["'])(\/v3\/assets\/[^"']+)\1/g, '$1https://studio.code.org$2$1');
       }
 
@@ -870,180 +864,31 @@
 
       function createAppLabHtml(projectId, projectName, projectJson, screenHtml) {
         const safeId = inlineJson(projectId);
-        const arrayPolyfills = getArrayPolyfillSource();
         const title = escapeHtml(projectName || 'Code.org App Lab project');
-        const injectScript = [
-          'window.inject = function() {',
-          // Match Code.org's original order: install this compatibility shim
-          // only when the runtime invokes the post-startup window.inject hook.
-          arrayPolyfills,
-          '  var projectId = ' + safeId + ';',
-          '  var storage = new WatermelonKatanaStorage(projectId);',
-          '  var finishStorageCall = function(promise, onSuccess, onError) {',
-          '    return Promise.resolve(promise).then(function(value) {',
-          '      if (typeof onSuccess === "function") onSuccess(value);',
-          '      return value;',
-          '    }, function(error) {',
-          '      if (typeof onError === "function") onError(error);',
-          '      else console.error("App Lab storage request failed:", error);',
-          '      return undefined;',
-          '    });',
-          '  };',
-          '  var filterRecords = function(records, searchParams) {',
-          '    if (!searchParams || typeof searchParams !== "object") return records;',
-          '    return records.filter(function(record) {',
-          '      return Object.keys(searchParams).every(function(key) { return record[key] === searchParams[key]; });',
-          '    });',
-          '  };',
-          '  var parseCsv = function(source) {',
-          '    var rows = [], row = [], value = "", quoted = false;',
-          '    source = String(source || "").replace(/^\\uFEFF/, "");',
-          '    for (var index = 0; index < source.length; index++) {',
-          '      var character = source[index];',
-          '      if (quoted) {',
-          '        if (character === "\\"" && source[index + 1] === "\\"") { value += "\\""; index++; }',
-          '        else if (character === "\\"") quoted = false;',
-          '        else value += character;',
-          '      } else if (character === "\\"" && value === "") quoted = true;',
-          '      else if (character === ",") { row.push(value); value = ""; }',
-          '      else if (character === "\\n" || character === "\\r") {',
-          '        if (character === "\\r" && source[index + 1] === "\\n") index++;',
-          '        row.push(value); rows.push(row); row = []; value = "";',
-          '      } else value += character;',
-          '    }',
-          '    if (value !== "" || row.length) { row.push(value); rows.push(row); }',
-          '    return rows;',
-          '  };',
-          '  var storageAdapter = {',
-          '    getKeyValue: function(key, onSuccess, onError) { return finishStorageCall(storage.getKeyValue(key), onSuccess, onError); },',
-          '    getKeyValuePairs: function(onSuccess) {',
-          '      return finishStorageCall(storage.getKeyValues().then(function(values) {',
-          '        var result = {};',
-          '        Object.keys(values || {}).forEach(function(key) { result[key] = JSON.stringify(values[key]); });',
-          '        return result;',
-          '      }), onSuccess);',
-          '    },',
-          '    setKeyValue: function(key, value, onSuccess, onError) { return finishStorageCall(storage.setKeyValue(key, value), onSuccess, onError); },',
-          '    deleteKeyValue: function(key, onSuccess, onError) { return finishStorageCall(storage.removeKeyValue(key), onSuccess, onError); },',
-          '    createRecord: function(tableName, record, onSuccess, onError) { return finishStorageCall(storage.createRecord(tableName, record), onSuccess, onError); },',
-          '    readRecords: function(tableName, searchParams, onSuccess, onError) {',
-          '      if (typeof searchParams === "function") { onError = onSuccess; onSuccess = searchParams; searchParams = null; }',
-          '      return finishStorageCall(storage.readRecords(tableName).then(function(records) { return filterRecords(records, searchParams); }), onSuccess, onError);',
-          '    },',
-          '    updateRecord: function(tableName, record, onSuccess, onError) { return finishStorageCall(storage.updateRecord(tableName, record), onSuccess, onError); },',
-          '    deleteRecord: function(tableName, record, onSuccess, onError) { return finishStorageCall(storage.removeRecord(tableName, record.id), onSuccess, onError); },',
-          '    getTableNames: function() { return storage.getTableNames(); },',
-          '    loadTable: function(tableName, onColumnsChanged, onRecordsChanged) {',
-          '      return Promise.all([storage.readRecords(tableName), storage.getColumnsForTable(tableName)]).then(function(values) {',
-          '        if (typeof onColumnsChanged === "function") onColumnsChanged(values[1]);',
-          '        if (typeof onRecordsChanged === "function") onRecordsChanged(values[0].map(function(record) { return JSON.stringify(record); }));',
-          '      }).catch(function(error) { console.error("App Lab table load failed:", error); });',
-          '    },',
-          '    previewSharedTable: function(tableName, onColumnsChanged, onRecordsChanged) { return storageAdapter.loadTable(tableName, onColumnsChanged, onRecordsChanged); },',
-          '    createTable: function(tableName, onSuccess, onError) { return finishStorageCall(storage.createTable(tableName), onSuccess, onError); },',
-          '    deleteTable: function(tableName, onSuccess, onError) { return finishStorageCall(storage.removeTable(tableName), onSuccess, onError); },',
-          '    clearTable: function(tableName, onSuccess, onError) { return finishStorageCall(storage.clearTable(tableName), onSuccess, onError); },',
-          '    populateTable: function(tables, onSuccess, onError) { return finishStorageCall(storage.populateTables(tables), onSuccess, onError); },',
-          '    populateKeyValue: function(values, onSuccess, onError) { return finishStorageCall(storage.populateKeyValues(values), onSuccess, onError); },',
-          '    addColumn: function(tableName, columnName, onSuccess, onError) { return finishStorageCall(storage.addColumn(tableName, columnName), onSuccess, onError); },',
-          '    deleteColumn: function(tableName, columnName, onSuccess, onError) { return finishStorageCall(storage.removeColumn(tableName, columnName), onSuccess, onError); },',
-          '    renameColumn: function(tableName, oldColumnName, newColumnName, onSuccess, onError) { return finishStorageCall(storage.renameColumn(tableName, oldColumnName, newColumnName), onSuccess, onError); },',
-          '    coerceColumn: function(tableName, columnName, columnType, onSuccess, onError) { return finishStorageCall(storage.coerceColumn(tableName, columnName, columnType), onSuccess, onError); },',
-          '    getColumn: function(tableName, columnName, onSuccess, onError) { return finishStorageCall(storage.getColumn(tableName, columnName), onSuccess, onError); },',
-          '    getColumnsForTable: function(tableName) { return storage.getColumnsForTable(tableName); },',
-          '    getLibraryManifest: function() { return storage.getLibraryManifest(); },',
-          '    projectHasData: function() { return storage.hasData(); },',
-          '    clearAllData: function(onSuccess, onError) { return finishStorageCall(storage.clearAllData(), onSuccess, onError); },',
-          '    addSharedTable: function(tableName, onSuccess, onError) { return finishStorageCall(storage.createTable(tableName), onSuccess, onError); },',
-          '    resetForTesting: function() { return storage.clearAllData(); },',
-          '    resetRecordListener: function() {},',
-          '    exportCsvUrl: function(tableName) { return storage.domain + "/datablock_storage/" + encodeURIComponent(projectId) + "/export_csv?table_name=" + encodeURIComponent(tableName); },',
-          '    importCsv: function(tableName, csv, onSuccess, onError) {',
-          '      var rows = parseCsv(csv);',
-          '      if (!rows.length) return finishStorageCall(Promise.resolve([]), onSuccess, onError);',
-          '      var columns = rows.shift();',
-          '      var records = rows.filter(function(row) { return row.some(function(value) { return value !== ""; }); }).map(function(row) {',
-          '        var record = {};',
-          '        columns.forEach(function(column, index) { if (column) record[column] = row[index] === undefined ? "" : row[index]; });',
-          '        return record;',
-          '      });',
-          '      var tableReady = storage.getTableNames().then(function(names) {',
-          '        return names.indexOf(tableName) >= 0 ? true : storage.createTable(tableName);',
-          '      });',
-          '      return finishStorageCall(tableReady.then(function() {',
-          '        return Promise.all(records.map(function(record) { return storage.createRecord(tableName, record); }));',
-          '      }), onSuccess, onError);',
-          '    }',
-          '  };',
-          '  if (!window.Applab || !Applab.storage) throw new Error("The App Lab runtime did not initialize its storage adapter.");',
-          '  Object.keys(storageAdapter).forEach(function(method) { Applab.storage[method] = storageAdapter[method]; });',
-          '  setProperty("BBA1E1582A51E627F185162F66A03477", "image", "icon://fa-search");',
-          '  setTimeout(function() { var primer = document.getElementById("BBA1E1582A51E627F185162F66A03477"); if (primer) primer.remove(); }, 3000);',
-          '  Promise.all([storage.create(), WatermelonKatanaStorage.getUserId()]).then(function(values) {',
-          '    var userId = values[1];',
-          '    localStorage.userId = userId;',
-          '    window.getUserId = function() { return userId; };',
-          '    var libraryList = Array.isArray(window._LIBRARY_LIST_) ? window._LIBRARY_LIST_ : [];',
-          '    Promise.all(libraryList.map(function(libraryPath) {',
-          '      return fetch(libraryPath).then(function(response) {',
-          '        if (!response.ok) throw new Error("Unable to load App Lab project library " + libraryPath + ": HTTP " + response.status);',
-          '        return response.text();',
-          '      });',
-          '    })).then(function(librarySources) {',
-          '      librarySources.forEach(function(librarySource) {',
-          '        var libraryScript = document.createElement("script");',
-          '        libraryScript.textContent = librarySource;',
-          '        document.head.appendChild(libraryScript);',
-          '      });',
-          '      var script = document.createElement("script");',
-          '      script.src = "./code.js";',
-          '      script.onerror = function() { console.error("Unable to load the App Lab project source: ./code.js"); };',
-          '      document.body.appendChild(script);',
-          '    }).catch(function(error) {',
-          '      console.error("App Lab library initialization failed:", error);',
-          '      setTimeout(function() { throw error; }, 0);',
-          '    });',
-          '    var element = document.getElementById("divApplab");',
-          '    if (!element) throw new Error("The App Lab screen container is missing.");',
-          '    var width = "320px", height = "450px", scaling;',
-          '    function rescale() { scaling = "scale(" + (window.innerHeight / 450) + ")"; if (element.style.width === width && element.style.height === height) element.style.transform = scaling; }',
-          '    rescale();',
-          '    window.addEventListener("resize", rescale);',
-          '    element.style.transformOrigin = "top left";',
-          '    var observer = new MutationObserver(function(mutations) { mutations.forEach(function(mutation) {',
-          '      if (mutation.attributeName !== "style") return;',
-          '      var style = mutation.target.style;',
-          '      if ((style.width !== width || style.height !== height) && style.transform !== "") style.transform = "";',
-          '      else if (style.width === width && style.height === height && style.transform === "") style.transform = scaling;',
-          '    }); });',
-          '    observer.observe(element, {attributes:true});',
-          '  }).catch(function(error) {',
-          '    console.error("App Lab project initialization failed:", error);',
-          '    setTimeout(function() { throw error; }, 0);',
-          '  });',
-          '};'
-        ].join('\n');
-
         return [
           '<!doctype html><html><head><meta charset="utf-8">',
           '<meta name="viewport" content="width=device-width, initial-scale=1">',
           '<title>' + title + '</title>',
-          '<script>window.__wkStandaloneExport = true;<\/script>',
-          '<script src="./turbowarp/sandbox.js"><\/script>',
-          '<link rel="preload" href="./turbowarp/applab/fa-brands-400.woff2" as="font" crossorigin>',
-          '<link rel="preload" href="./turbowarp/applab/fa-solid-900.woff2" as="font" crossorigin>',
-          '<link rel="preload" href="./turbowarp/applab/fa-regular-400.woff2" as="font" crossorigin>',
-          '<link rel="preload" href="./turbowarp/applab/fa-v4compatibility.woff2" as="font" crossorigin>',
+          '<link rel="preload" href="./runner/fa-brands-400.woff2" as="font" crossorigin>',
+          '<link rel="preload" href="./runner/fa-solid-900.woff2" as="font" crossorigin>',
+          '<link rel="preload" href="./runner/fa-regular-400.woff2" as="font" crossorigin>',
+          '<link rel="preload" href="./runner/fa-v4compatibility.woff2" as="font" crossorigin>',
+          '<script src="./runner/wkstorage.js"><\/script>',
           '<script src="./vendor/jquery-1.12.1.min.js"><\/script>',
-          '<script src="./wkstorage.js"><\/script>',
-          '<script>window.EXPORT_OPTIONS={channel:' + safeId + ',useDatablockStorage:true};function setExportConfig(config){window.EXPORT_OPTIONS=Object.assign(config,window.EXPORT_OPTIONS);}<\/script>',
-          '<script src="./export-config.js"><\/script>',
+          '<script>',
+          'window.wait = function(milliseconds) { return new Promise(function(resolve) { setTimeout(resolve, milliseconds); }); };',
+          'localStorage.userId = "account";',
+          'localStorage.datablock = JSON.stringify({tables:{},keys:{}});',
+          'window.EXPORT_OPTIONS = {channel:' + safeId + ',useDatablockStorage:true};',
+          'function setExportConfig(config) { window.EXPORT_OPTIONS = Object.assign(config, window.EXPORT_OPTIONS); }',
+          '<\/script>',
           '<script src="./LIBRARY_LIST.js"><\/script>',
-          '<script>' + injectScript + '<\/script>',
-          '<script src="./turbowarp/applab/applab-api.js"><\/script>',
+          '<script src="./runner/code-runner.js"><\/script>',
+          '<script src="./export-config.js"><\/script>',
+          '<script src="./runner/applab-api.js"><\/script>',
           '<script src="https://www.google.com/jsapi"><\/script>',
-          '<link rel="stylesheet" href="./turbowarp/applab/CSS/applab.css">',
-          '<link rel="stylesheet" href="./turbowarp/applab/CSS/style.css">',
+          '<link rel="stylesheet" href="./runner/CSS/applab.css">',
+          '<link rel="stylesheet" href="./runner/CSS/style.css">',
           '</head><body>',
           '<div id="divApplab" class="appModern running" tabindex="1" style="width:320px;height:450px;display:block;">',
           '<button id="BBA1E1582A51E627F185162F66A03477" style="display:none;position:fixed"></button>',
@@ -1447,20 +1292,17 @@ function rewriteGameLabProjectAssetReferences(projectCode, projectId, assetPaths
             { name: 'index.html', data: createGameLabHtml(projectId, channel.name) }
           );
         } else {
-          const [sandboxSource, jquery, exportConfig, storageLibrary] = await Promise.all([
-            fetchFirstAvailableText([CDO_EXPORTER_RAW_BASE + 'applab/sandbox.js'], 'the GitHub standalone App Lab sandbox'),
+          const [jquery, exportConfig, storageLibrary, codeRunner] = await Promise.all([
             fetchText('https://code.jquery.com/jquery-1.12.1.min.js'),
             fetchExportConfig(projectType, projectId),
-            fetchFirstAvailableText([CDO_EXPORTER_RAW_BASE + 'wkstorage.js'], 'the GitHub WatermelonKatana storage library')
+            fetchFirstAvailableText([CDO_EXPORTER_RAW_BASE + 'wkstorage.js'], 'the GitHub WatermelonKatana storage library'),
+            fetchFirstAvailableText([CDO_EXPORTER_RAW_BASE + 'applab/code-runner.js'], 'the GitHub App Lab code runner')
           ]);
-          const standaloneSandbox = sandboxSource
-            .replace('if (persist && inframe) {', 'if (persist && inframe && !window.__wkStandaloneExport) {')
-            .replace('if (!inframe) {', 'if (!inframe || window.__wkStandaloneExport) {');
           files.push(
-            { name: 'turbowarp/sandbox.js', data: standaloneSandbox },
             { name: 'vendor/jquery-1.12.1.min.js', data: jquery },
-            { name: 'export-config.js', data: rewriteTurboWarpRuntimeText(exportConfig) },
-            { name: 'wkstorage.js', data: storageLibrary }
+            { name: 'export-config.js', data: exportConfig },
+            { name: 'runner/wkstorage.js', data: storageLibrary },
+            { name: 'runner/code-runner.js', data: codeRunner }
           );
 
           updateStatus('Fetching the App Lab runtime and resources from GitHub…', 28);
