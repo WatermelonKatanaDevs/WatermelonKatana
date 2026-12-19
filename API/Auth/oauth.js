@@ -584,9 +584,14 @@ async function registerOAuth(req, res) {
       redirect: sanitizeRedirect(pending.redirectTo, "/"),
     });
   } catch (error) {
-    if (user) await Users.deleteOne({ _id: user._id }).catch(cleanupError => {
-      console.error("[OAuth] Could not remove incomplete account:", cleanupError);
-    });
+    if (user) {
+      await AuthIdentity.deleteMany({ userId: user._id }).catch(cleanupError => {
+        console.error("[OAuth] Could not remove incomplete account identities:", cleanupError);
+      });
+      await Users.deleteOne({ _id: user._id }).catch(cleanupError => {
+        console.error("[OAuth] Could not remove incomplete account:", cleanupError);
+      });
+    }
     clearFormToken(res);
     return res.status(400).json({
       message: "User not successfully created",
