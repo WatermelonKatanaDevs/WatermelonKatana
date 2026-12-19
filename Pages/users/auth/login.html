@@ -97,6 +97,9 @@
     if (oauthErrors[params.get("oauthError")]) {
       display.textContent = oauthErrors[params.get("oauthError")];
     }
+    if (params.get("reauth") === "1") {
+      display.textContent = "Please sign in again before connecting or disconnecting an external account.";
+    }
 
     form.addEventListener("submit", async event => {
       event.preventDefault();
