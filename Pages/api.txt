@@ -13,17 +13,23 @@ Admin API
 Auth API
     [DELETE]
         /api/auth/deleteUser Admin { id: <user id> }
-        /api/auth/deleteSelf User { confirmationPswd: <string> } 
+        /api/auth/deleteSelf User { confirmationPswd: <string> }
+        /api/auth/oauth/<provider:github|google|microsoft> User (disconnect linked identity) 
     [GET]
         /api/auth/listUsers None ?(role)=<role>&(customQuery)=<mongodb query object>
         /api/auth/check Check
+        /api/auth/oauth/identities User
+        /api/auth/oauth/<provider:github|google|microsoft> None (begin sign-in)
+        /api/auth/oauth/<provider:github|google|microsoft>/link User (begin account linking)
+        /api/auth/oauth/<provider:github|google|microsoft>/callback None (provider callback)
         /api/auth/userdata None ?id=<user id> ?username=<string>
         /api/auth/follow User ?id=<user id> ?username=<string>
         /api/auth/unfollow User ?id=<user id> ?username=<string>
         /api/auth/verify/email None ?id=<token>
         /notification/<index:int> User
     [POST]
-        /api/auth/register None { username: <string>, password: <string> }
+        /api/auth/register None { username: <string>, password: <string>, acceptedTerms: true }
+        /api/auth/oauth/register None { username: <string>, acceptedTerms: true }
         /api/auth/login None { username: <string>, password: <string> }
         /api/auth/changePassword User { currentPassword: <string>, newPassword: <string> }
         /api/auth/verify/send User { email: <string> }
