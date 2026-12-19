@@ -487,8 +487,7 @@
           .trim()
           .replace(/(?:\.zip)+$/gi, '')
           .slice(0, 120) || ('Code.org project ' + projectId);
-        if (projectType === 'gamelab') return safeName + '.zip';
-        return safeName + ' - App Lab.zip';
+        return safeName + '.zip';
       }
 
       function inlineJson(value) {
@@ -1163,8 +1162,8 @@ function rewriteGameLabProjectAssetReferences(projectCode, projectId, assetPaths
         const originalProjectJson = JSON.parse(JSON.stringify(projectJson));
         const runtimeProjectJson = JSON.parse(JSON.stringify(projectJson));
         const files = projectType === 'gamelab' ? [] : [
-          { name: 'code.org/main.json', data: inlineJson(originalProjectJson) },
-          { name: 'code.org/channel.json', data: inlineJson(channel) }
+          { name: 'main.json', data: inlineJson(originalProjectJson) },
+          { name: 'channel.json', data: inlineJson(channel) }
         ];
 
         updateStatus('Fetching the Node.js project server…', 7);
