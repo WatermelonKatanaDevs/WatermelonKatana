@@ -94,11 +94,21 @@ function getProvider(provider) {
 
 function getBaseUrl(req) {
   const configuredUrl = process.env.OAUTH_BASE_URL;
+  if (!configuredUrl && process.env.NODE_ENV === "production") {
+    throw new Error("OAUTH_BASE_URL must be configured in production.");
+  }
+
   const baseUrl = configuredUrl || (req.protocol + "://" + req.get("host"));
   const url = new URL(baseUrl);
-
-  if (url.protocol !== "https:" && url.protocol !== "http:") {
-    throw new Error("OAUTH_BASE_URL must use HTTP or HTTPS.");
+  if (
+    (url.protocol !== "https:" && url.protocol !== "http:") ||
+    url.username ||
+    url.password ||
+    url.search ||
+    url.hash ||
+    (url.pathname !== "/" && url.pathname !== "")
+  ) {
+    throw new Error("OAUTH_BASE_URL must be an HTTP(S) origin without credentials, path, query, or fragment.");
   }
   if (process.env.NODE_ENV === "production" && url.protocol !== "https:") {
     throw new Error("OAuth requires an HTTPS OAUTH_BASE_URL in production.");
@@ -151,6 +161,7 @@ function clearFormToken(res) {
 async function requestJson(url, options) {
   const response = await fetch(url, {
     ...options,
+    redirect: "error",
     signal: AbortSignal.timeout(10000),
   });
   const body = await response.text();
@@ -231,10 +242,20 @@ async function verifyIdToken(idToken, metadata, clientId, nonce, provider) {
   }
 
   let keys = await getJwks(metadata.jwks_uri, false);
-  let signingKey = keys.find(key => key.kid === header.kid && key.use !== "enc");
+  let signingKey = keys.find(key =>
+    key.kid === header.kid &&
+    key.kty === "RSA" &&
+    key.use === "sig" &&
+    (!key.alg || key.alg === "RS256")
+  );
   if (!signingKey) {
     keys = await getJwks(metadata.jwks_uri, true);
-    signingKey = keys.find(key => key.kid === header.kid && key.use !== "enc");
+    signingKey = keys.find(key =>
+    key.kid === header.kid &&
+    key.kty === "RSA" &&
+    key.use === "sig" &&
+    (!key.alg || key.alg === "RS256")
+  );
   }
   if (!signingKey) throw new Error("The identity provider signing key could not be found.");
 
