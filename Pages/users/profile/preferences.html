@@ -250,6 +250,7 @@
               ? "Disconnect " + provider.name
               : "Set a password or connect another provider first";
             action.addEventListener("click", async () => {
+              if (!confirm("Disconnect " + provider.name + " from your WatermelonKatana account?")) return;
               action.disabled = true;
               try {
                 const unlinkResponse = await fetch("/api/auth/oauth/" + provider.id, {
