@@ -751,9 +751,7 @@
       }
 
       async function fetchExportConfig(projectType, projectId) {
-        // Code.org serves the standalone App Lab export config from /projects/runner/.
-        const projectRoute = projectType === 'applab' ? 'runner' : projectType;
-        const url = CODE_ORG_BASE + '/projects/' + projectRoute + '/' +
+        const url = CODE_ORG_BASE + '/projects/' + projectType + '/' +
           encodeURIComponent(projectId) + '/export_config?script_call=setExportConfig';
         return fetchText(url);
       }
