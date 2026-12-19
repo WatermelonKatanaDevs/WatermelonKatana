@@ -52,6 +52,6 @@ Check the existing index definition and duplicate email values before running th
 
 ## Provider notes
 
-GitHub requests read:user and user:email; it uses the stable GitHub user ID and prefers a primary verified email. Google and Microsoft use OpenID Connect authorization-code flow with state, nonce, PKCE, signing-key verification, issuer checks, audience checks, and expiry checks. GitHub's authorization-code flow also uses PKCE.
+GitHub requests read:user and user:email; it uses the stable GitHub user ID and prefers a primary verified email. Google and Microsoft use OpenID Connect authorization-code flow with state, nonce, PKCE, signing-key verification, issuer checks, audience checks, and time-claim validation. Microsoft key issuer and tenant claims are checked as well. GitHub's authorization-code flow also uses PKCE.
 
-The callback redirects are same-site top-level GET requests. OAuth uses a separate short-lived, signed SameSite=Lax transaction cookie; the ordinary WatermelonKatana JWT cookie remains SameSite=Strict.
+Provider callbacks arrive as cross-site top-level GET requests. OAuth uses a separate short-lived, signed SameSite=Lax transaction cookie. The callback then returns a no-store, same-origin handoff page before navigating back into the application. This preserves the ordinary WatermelonKatana JWT cookie's existing SameSite=Strict setting.
