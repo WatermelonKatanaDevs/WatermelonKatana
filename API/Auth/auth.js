@@ -78,6 +78,7 @@ exports.register = async (req, res) => {
   const password = req.body.password;
   try {
     if (req.body.acceptedTerms !== true) {
+      if (typeof res.locals.clearCookie === "function") res.locals.clearCookie();
       return res.status(400).json({ message: "You must agree to the Terms of Service." });
     }
     if (!/^[\w\d_-]{1,100}$/.test(username)) {
