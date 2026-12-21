@@ -12,7 +12,7 @@ const {
   listIdentities,
   unlinkIdentity,
 } = require("./oauth");
-const { adminAuth, userAuth, checkAuth, checkFormToken, issueCsrfToken } = require("../../Middleware/auth");
+const { adminAuth, userAuth, checkAuth, checkFormToken } = require("../../Middleware/auth");
 
 const authlimiter = ratelimit({
   windowMs: 15 * 60 * 1000,
@@ -36,7 +36,6 @@ router.route("/deleteUser").delete(adminAuth, deleteUser);
 router.route("/deleteSelf").delete(userAuth, deleteSelf);
 router.route("/listUsers").get(checkAuth, listUsers);
 router.route("/check").get(checkAuth, check);
-router.route("/csrf").get(userAuth, issueCsrfToken);
 router.route("/userdata").get(checkAuth, userdata);
 router.route("/follow").get(userAuth, follow);
 router.route("/unfollow").get(userAuth, unfollow);
