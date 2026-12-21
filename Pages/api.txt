@@ -52,7 +52,6 @@ Project API
         /api/project/unfavorite/<id:project id> User
         /api/project/feature/<id:project id> Admin
         /api/project/unfeature/<id:project id> Admin
-        /api/project/content-locks/<id:project id> Admin { matureLocked?: <bool>, visibilityLocked?: <bool> }
         /api/project/comment/<id:project id>/upvote User ?index=<int>
         /api/project/comment/<id:project id>/downvote User ?index=<int>
     [POST]
@@ -60,6 +59,7 @@ Project API
         /api/project/comment/<id:project id> User { content: <string> }
     [PUT]
         /api/project/update/<id:project id> User { title: <string>, link: <url>, content: <string>, thumbnail: <url>, tags: [ <string> ], mature: <bool>, hidden: <bool>, privateRecipients: [ <user id> ], platform: <string> }
+        /api/project/content-locks/<id:project id> Admin { matureLocked?: <bool>, visibilityLocked?: <bool> }
         /api/project/comment/<id:project id>/edit User  { content: <string>, index: <int> }
 
 Forum API
