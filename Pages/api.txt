@@ -18,7 +18,6 @@ Auth API
     [GET]
         /api/auth/listUsers None ?(role)=<role>&(customQuery)=<mongodb query object>
         /api/auth/check Check
-        /api/auth/csrf User (issue a CSRF token for authenticated requests)
         /api/auth/oauth/identities User
         /api/auth/oauth/<provider:github|google|microsoft> None (begin sign-in)
         /api/auth/oauth/<provider:github|google|microsoft>/link User (begin account linking)
