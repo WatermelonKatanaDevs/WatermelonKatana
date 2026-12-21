@@ -77,10 +77,6 @@ exports.register = async (req, res) => {
   const username = typeof req.body.username === "string" ? req.body.username.trim() : "";
   const password = req.body.password;
   try {
-    if (req.body.acceptedTerms !== true) {
-      if (typeof res.locals.clearCookie === "function") res.locals.clearCookie();
-      return res.status(400).json({ message: "You must agree to the Terms of Service." });
-    }
     if (!/^[\w\d_-]{1,100}$/.test(username)) {
       throw { message: "Username can only contain letters, numbers, and underscores" };
     }
