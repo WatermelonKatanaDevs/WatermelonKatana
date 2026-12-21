@@ -182,21 +182,40 @@ body.auth-page {
   font-size: 0.95rem;
 }
 
-.auth-terms {
+.auth-form .auth-terms {
+  position: relative;
   display: flex;
   align-items: flex-start;
   gap: 10px;
   margin: 12px 0 2px;
   line-height: 1.45;
-}
-
-.auth-terms input {
-  margin-top: 4px;
-}
-
-.auth-terms label {
-  margin: 0;
   font-weight: 400;
+}
+
+.auth-form .auth-terms > input[type="checkbox"] {
+  display: block;
+  position: absolute;
+  top: 2px;
+  left: 0;
+  width: 24px;
+  height: 24px;
+  margin: 0;
+  opacity: 0;
+  cursor: var(--cursor-pointer);
+}
+
+.auth-form .auth-terms > .checkbox {
+  flex: 0 0 24px;
+  margin: 2px 0 0;
+}
+
+.auth-form .auth-terms > input[type="checkbox"]:focus-visible + .checkbox {
+  outline: 2px solid var(--palette-secondary);
+  outline-offset: 3px;
+}
+
+.auth-form .auth-terms > span:last-child {
+  flex: 1;
 }
 
 .auth-notice {
