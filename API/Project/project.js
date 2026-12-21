@@ -257,8 +257,13 @@ async update(req, res, next) {
     project.content = content;
     project.tags = tags;
     project.thumbnail = e.thumbnail;
-    project.mature = mature;
-    project.hidden = hidden;
+    const admin = isadmin(user.role);
+    if (admin || !project.matureLocked) {
+      if (mature !== undefined) project.mature = mature;
+    }
+    if (admin || !project.visibilityLocked) {
+      if (hidden !== undefined) project.hidden = hidden;
+    }
     project.privateRecipients = privateRecipients;
     project.platform = editorProject ? "editor" : e.platform;
     project.editorProject = editorProject;
@@ -278,6 +283,40 @@ async update(req, res, next) {
   } catch(error) {
     res.status(400).json({
       message: "Project not successfully updated",
+      error: error.message,
+    });
+    console.log(error.message);
+  }
+};
+
+async updateContentLocks(req, res, next) {
+  try {
+    const project = await this.model.findOne({ _id: req.params.id });
+    if (!project) return res.status(404).json({
+      message: "Project locks not updated",
+      error: "Project not found",
+    });
+
+    const { matureLocked, visibilityLocked } = req.body || {};
+    if (typeof matureLocked !== "boolean" && typeof visibilityLocked !== "boolean") {
+      return res.status(400).json({
+        message: "Project locks not updated",
+        error: "Provide matureLocked and/or visibilityLocked as a boolean.",
+      });
+    }
+
+    if (typeof matureLocked === "boolean") project.matureLocked = matureLocked;
+    if (typeof visibilityLocked === "boolean") project.visibilityLocked = visibilityLocked;
+    await project.save();
+
+    return res.status(200).json({
+      message: "Project content settings locks updated",
+      matureLocked: !!project.matureLocked,
+      visibilityLocked: !!project.visibilityLocked,
+    });
+  } catch (error) {
+    res.status(400).json({
+      message: "Project locks not updated",
       error: error.message,
     });
     console.log(error.message);
