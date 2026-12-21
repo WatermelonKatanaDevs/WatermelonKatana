@@ -1700,15 +1700,28 @@
             if (!response.ok) throw new Error(data?.error || data?.message || `Unable to load project (${response.status}).`);
             if (!data.editorProject) throw new Error('This project is not a Node Editor project.');
             loadedProject = data;
+            const authResponse = await wkHostFetch('/api/auth/check', {cache:'no-store'});
+            const authData = await authResponse.json().catch(() => ({}));
+            const canOverrideContentLocks = !!(
+              authResponse.ok &&
+              authData.auth &&
+              ['Admin', 'Uni Lover'].includes(authData.user?.role)
+            );
             nameInput.value = data.title || '';
             descInput.value = data.content || '';
             tagsInput.value = Array.isArray(data.tags) ? data.tags.join(', ') : '';
             matureInput.checked = !!data.mature;
             hiddenInput.checked = !!data.hidden;
-            matureInput.disabled = data.matureLocked === true;
-            hiddenInput.disabled = data.visibilityLocked === true;
-            matureLockNotice.hidden = !matureInput.disabled;
-            visibilityLockNotice.hidden = !hiddenInput.disabled;
+            matureInput.disabled = data.matureLocked === true && !canOverrideContentLocks;
+            hiddenInput.disabled = data.visibilityLocked === true && !canOverrideContentLocks;
+            matureLockNotice.hidden = data.matureLocked !== true;
+            visibilityLockNotice.hidden = data.visibilityLocked !== true;
+            matureLockNotice.textContent = canOverrideContentLocks
+              ? 'Locked for the owner; administrators can still change this setting.'
+              : 'Mature status is locked by an administrator.';
+            visibilityLockNotice.textContent = canOverrideContentLocks
+              ? 'Locked for the owner; administrators can still change this setting.'
+              : 'Visibility is locked by an administrator.';
             const optimal = data.optimalViewSize || {};
             optimalUseInput.checked = !!optimal.enabled;
             optimalWidthInput.value = Number(optimal.width) > 0 ? Number(optimal.width) : 1;
