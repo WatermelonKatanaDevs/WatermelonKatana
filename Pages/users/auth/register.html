@@ -22,7 +22,7 @@
 
 
     <div class="auth-notice auth-hidden" id="oauthNotice">
-      Your external account is verified. Choose a WatermelonKatana username and accept the Terms of Service to finish creating your account.
+      Your external account is verified. Choose a WatermelonKatana username and accept the Terms of Service and Privacy Policy to finish creating your account.
     </div>
 
     <form id="registerForm" class="auth-form">
@@ -73,10 +73,16 @@
       </a>
       </div>
 
-      <div class="auth-terms">
+      <label class="auth-terms">
         <input type="checkbox" id="agreedTos" required>
-        <label for="agreedTos">I agree to the <a href="/faq?page=terms_of_service" target="_blank" rel="noopener">Terms of Service</a>.</label>
-      </div>
+        <span class="checkbox" aria-hidden="true"></span>
+        <span>I agree to the <a href="/faq?page=terms_of_service" target="_blank" rel="noopener">Terms of Service</a>.</span>
+      </label>
+      <label class="auth-terms">
+        <input type="checkbox" id="agreedPrivacy" required>
+        <span class="checkbox" aria-hidden="true"></span>
+        <span>I agree to the <a href="/faq?page=privacy_policy" target="_blank" rel="noopener">Privacy Policy</a>.</span>
+      </label>
       <input class="auth-submit" type="submit" value="Create account">
     </form>
 
@@ -91,6 +97,7 @@
     const password = document.querySelector("#password");
     const password2 = document.querySelector("#password2");
     const agreedTos = document.querySelector("#agreedTos");
+    const agreedPrivacy = document.querySelector("#agreedPrivacy");
     const display = document.querySelector(".auth-error");
     const params = new URLSearchParams(location.search);
     const oauthMode = params.get("oauth") === "1";
@@ -138,6 +145,10 @@
 
       if (!agreedTos.checked) {
         display.textContent = "You must agree to the Terms of Service.";
+        return;
+      }
+      if (!agreedPrivacy.checked) {
+        display.textContent = "You must agree to the Privacy Policy.";
         return;
       }
       if (!oauthMode && password.value !== password2.value) {
