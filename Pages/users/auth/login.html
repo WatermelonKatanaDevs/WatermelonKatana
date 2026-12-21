@@ -20,6 +20,15 @@
 
     <div class="auth-error" role="alert" aria-live="polite"></div>
 
+
+    <form class="auth-form">
+      <label for="username">Username</label>
+      <input type="text" id="username" name="username" autocomplete="username" required>
+      <label for="password">Password</label>
+      <input type="password" id="password" name="password" autocomplete="current-password" required>
+      <input class="auth-submit" type="submit" value="Sign in">
+    </form>
+
     <div class="auth-providers" aria-label="Sign in with another service">
       <a class="auth-provider-button" id="googleSignIn" href="/api/auth/oauth/google">
         <span class="auth-provider-icon" aria-hidden="true">
@@ -54,14 +63,6 @@
     </div>
 
     <div class="auth-divider">OR</div>
-
-    <form class="auth-form">
-      <label for="username">Username</label>
-      <input type="text" id="username" name="username" autocomplete="username" required>
-      <label for="password">Password</label>
-      <input type="password" id="password" name="password" autocomplete="current-password" required>
-      <input class="auth-submit" type="submit" value="Sign in">
-    </form>
 
     <div class="auth-links">
       <span>New to WatermelonKatana? <a href="/register">Create an account</a></span>
