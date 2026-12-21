@@ -298,17 +298,9 @@
         button.disabled = true;
         adminStatus.textContent = locked ? "Locking setting…" : "Unlocking setting…";
         try {
-          const csrfResponse = await fetch("/api/auth/csrf", { cache: "no-store" });
-          const csrfData = await csrfResponse.json().catch(() => ({}));
-          if (!csrfResponse.ok || !csrfData.csrfToken) {
-            throw new Error(csrfData.message || "Unable to obtain a CSRF token.");
-          }
           const response = await fetch("/api/project/content-locks/" + pid, {
             method: "PUT",
-            headers: {
-              "Content-Type": "application/json",
-              "X-CSRF-Token": csrfData.csrfToken
-            },
+            headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ [field]: locked })
           });
           const data = await response.json().catch(() => ({}));
