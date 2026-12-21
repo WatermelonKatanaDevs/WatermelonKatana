@@ -387,6 +387,55 @@ async function getProviderIdentity(provider, code, transaction, redirectUri) {
   };
 }
 
+function getTrustedVerifiedEmail(provider, identity) {
+  // Google explicitly asserts email_verified, while GitHub supplies a verified
+  // primary address through its authenticated email endpoint. Microsoft's
+  // email claims are not used to establish WatermelonKatana email verification.
+  if (provider !== "google" && provider !== "github") return "";
+  if (identity?.emailVerified !== true) return "";
+
+  const email = typeof identity.email === "string"
+    ? identity.email.trim().toLowerCase()
+    : "";
+  if (!email || email.length > 500 || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) {
+    return "";
+  }
+  return email;
+}
+
+async function syncVerifiedEmail(user, provider, identity) {
+  const verifiedEmail = getTrustedVerifiedEmail(provider, identity);
+  if (!verifiedEmail) return false;
+
+  const currentEmail = typeof user.email === "string" ? user.email.trim() : "";
+  if (currentEmail && currentEmail.toLowerCase() !== verifiedEmail) {
+    // Do not overwrite a different address already attached to the account.
+    return false;
+  }
+  if (currentEmail && user.verified === true) return false;
+
+  const previousEmail = user.email;
+  const previousVerified = user.verified;
+  if (!currentEmail) user.email = verifiedEmail;
+  user.verified = true;
+
+  try {
+    await user.save();
+    return true;
+  } catch (error) {
+    user.email = previousEmail;
+    user.verified = previousVerified;
+
+    // A verified address may already belong to another WatermelonKatana user.
+    // Keep OAuth authentication/linking working without merging those accounts.
+    if (error?.code === 11000) {
+      console.warn("[OAuth] A provider-verified email is already assigned to another WatermelonKatana account; leaving the existing email unchanged.");
+      return false;
+    }
+    throw error;
+  }
+}
+
 function createTransaction(provider, mode, userId, redirectTo, redirectUri) {
   const verifier = crypto.randomBytes(32).toString("base64url");
   const challenge = crypto.createHash("sha256").update(verifier).digest("base64url");
@@ -559,6 +608,7 @@ async function callback(req, res) {
           }
         }
       }
+      await syncVerifiedEmail(user, provider, identity);
       return sendSameOriginRedirect(res, transaction.redirectTo);
     }
 
@@ -569,6 +619,7 @@ async function callback(req, res) {
     if (existingIdentity) {
       const user = await Users.findById(existingIdentity.userId);
       if (!user) throw new Error("The linked WatermelonKatana account no longer exists.");
+      await syncVerifiedEmail(user, provider, identity);
       issueUserSession(res, user);
       return sendSameOriginRedirect(res, transaction.redirectTo);
     }
@@ -650,6 +701,7 @@ async function registerOAuth(req, res) {
       emailVerified: pending.emailVerified === true,
       displayName: pending.displayName || "",
     });
+    await syncVerifiedEmail(user, pending.provider, pending);
     issueUserSession(res, user);
     res.clearCookie(
       "wk_oauth_registration",
