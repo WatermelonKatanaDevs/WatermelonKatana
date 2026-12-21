@@ -27,11 +27,30 @@ body.auth-page {
 }
 
 .auth-mark {
+  position: relative;
+  display: inline-block;
   margin-bottom: 8px;
   color: var(--palette-primary);
   font-family: var(--title-font), sans-serif;
   font-size: 1.6rem;
   text-align: center;
+  background: linear-gradient(90deg, var(--spill-color1), var(--spill-color2), var(--spill-color3), var(--spill-color4));
+  background-size: 200% 200%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: liquidSpill 4s ease-in-out infinite;
+}
+
+.auth-mark::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: inherit;
+  filter: blur(15px);
+  opacity: 0.7;
+  z-index: -1;
+  animation: liquidSpill 4s ease-in-out infinite;
 }
 
 .auth-providers {
