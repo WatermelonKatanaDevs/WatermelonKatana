@@ -34,10 +34,7 @@ Welcome to WatermelonKatana! By using our website and services, you agree to com
 
 ### 6. Privacy
 
-- **Your Data**: Watermelonkatana will not ask for any invasive information to confirm or identify what you have provided us is true nor will the information we have collected knowingly be sold. Some countries and states do not agree with this methodology; and to that Watermelonkatana kindy asks you to discontinue using our services and delete your account.
-- **Partners**: When *you* upload images to our site know that they are being stored elsewhere and not on our services kindly refer to their privacy policy or terms
-- **Cookies**: are used for performance and to prevent spam we may also store local data such as recent play history color schemas these cookies do expire and will not persist if you clear them, cookies are not necessary to browse our site
-- **Javascript**: is required to fully experience the site, you can still use some of it without it but you will be limited on what you can do.
+Our privacy practices, including information about cookies, third-party image storage, and data retained after account deletion, are described in our [Privacy Policy](/faq?page=privacy_policy).
 
 ### 7. Termination
 

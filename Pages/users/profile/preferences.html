@@ -34,6 +34,61 @@
       min-width: 220px;
     }
 
+    .connected-accounts {
+      width: 90%;
+      max-width: 700px;
+      margin: 28px auto;
+      padding: 20px;
+      box-sizing: border-box;
+      border-radius: 12px;
+      background: var(--palette-background-container);
+    }
+
+    .connected-accounts h2 {
+      margin: 0 0 6px;
+    }
+
+    .connected-accounts > p {
+      margin: 0 0 16px;
+      color: var(--palette-text-viewed);
+      line-height: 1.45;
+    }
+
+    .connected-account-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 0;
+      border-top: 1px solid var(--palette-subground);
+    }
+
+    .connected-account-copy {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .connected-account-copy strong,
+    .connected-account-copy span {
+      display: block;
+      overflow-wrap: anywhere;
+    }
+
+    .connected-account-copy span {
+      margin-top: 3px;
+      color: var(--palette-text-viewed);
+      font-size: 0.9em;
+    }
+
+    .connected-account-action {
+      flex: 0 0 auto;
+    }
+
+    .connected-account-message {
+      min-height: 1.3em;
+      margin-top: 10px;
+      color: var(--palette-text-viewed);
+    }
+
     @media (max-width: 600px) {
       .config {
         flex-direction: column;
@@ -54,6 +109,12 @@
 <body>
   <script src="/scripts/navbar.js"></script>
   <h1> Configuration Preferences </h1>
+  <section class="connected-accounts" aria-labelledby="connectedAccountsHeading" hidden>
+    <h2 id="connectedAccountsHeading">Connected accounts</h2>
+    <p>Link external accounts to sign in to the same WatermelonKatana account. Disconnecting an account is only allowed while another sign-in method remains available.</p>
+    <div id="connectedAccountsList" aria-live="polite">Loading connected accounts…</div>
+    <div class="connected-account-message" id="connectedAccountsMessage" role="status"></div>
+  </section>
   <div class="config">
     <h3>Choose Your Color Scheme:</h3>
 
@@ -136,6 +197,112 @@
   </div>
   -->
   <script>
+    const oauthProviders = [
+      { id: "github", name: "GitHub" },
+      { id: "google", name: "Google" },
+      { id: "microsoft", name: "Microsoft" },
+    ];
+    const connectedAccountsList = document.querySelector("#connectedAccountsList");
+    const connectedAccountsMessage = document.querySelector("#connectedAccountsMessage");
+
+    function showConnectedAccountsMessage(message) {
+      connectedAccountsMessage.textContent = message || "";
+    }
+
+    async function loadConnectedAccounts() {
+      connectedAccountsList.textContent = "Loading connected accounts…";
+      try {
+        const response = await fetch("/api/auth/oauth/identities");
+        const data = await response.json();
+        if (!response.ok) {
+          connectedAccountsList.textContent = data.message || "Could not load connected accounts.";
+          return;
+        }
+
+        connectedAccountsList.replaceChildren();
+        const linked = new Map(data.identities.map(identity => [identity.provider, identity]));
+        const hasAnotherMethod = data.hasPassword || data.identities.length > 1;
+
+        for (const provider of oauthProviders) {
+          const identity = linked.get(provider.id);
+          const row = document.createElement("div");
+          row.className = "connected-account-row";
+
+          const copy = document.createElement("div");
+          copy.className = "connected-account-copy";
+          const name = document.createElement("strong");
+          name.textContent = provider.name;
+          const detail = document.createElement("span");
+          detail.textContent = identity
+            ? (identity.displayName || identity.email || "Connected")
+            : "Not connected";
+          copy.append(name, detail);
+
+          const action = identity
+            ? document.createElement("button")
+            : document.createElement("a");
+          action.className = "connected-account-action";
+          if (identity) {
+            action.type = "button";
+            action.textContent = "Disconnect";
+            action.disabled = !hasAnotherMethod;
+            action.title = hasAnotherMethod
+              ? "Disconnect " + provider.name
+              : "Set a password or connect another provider first";
+            action.addEventListener("click", async () => {
+              if (!confirm("Disconnect " + provider.name + " from your WatermelonKatana account?")) return;
+              action.disabled = true;
+              try {
+                const unlinkResponse = await fetch("/api/auth/oauth/" + provider.id, {
+                  method: "DELETE",
+                });
+                const unlinkData = await unlinkResponse.json();
+                if (!unlinkResponse.ok) {
+                  showConnectedAccountsMessage(unlinkData.message || "Could not disconnect account.");
+                  action.disabled = false;
+                  return;
+                }
+                showConnectedAccountsMessage(provider.name + " disconnected.");
+                await loadConnectedAccounts();
+              } catch (error) {
+                console.error("Could not disconnect " + provider.name + ":", error);
+                showConnectedAccountsMessage("Could not reach WatermelonKatana.");
+                action.disabled = false;
+              }
+            });
+          } else {
+            action.href = "/api/auth/oauth/" + provider.id + "/link";
+            action.textContent = "Connect";
+            action.setAttribute("aria-label", "Connect " + provider.name);
+          }
+
+          row.append(copy, action);
+          connectedAccountsList.append(row);
+        }
+
+        const passwordRow = document.createElement("div");
+        passwordRow.className = "connected-account-row";
+        const passwordCopy = document.createElement("div");
+        passwordCopy.className = "connected-account-copy";
+        const passwordName = document.createElement("strong");
+        passwordName.textContent = "Password";
+        const passwordDetail = document.createElement("span");
+        passwordDetail.textContent = data.hasPassword
+          ? "Username and password sign-in is enabled"
+          : "No password is set";
+        passwordCopy.append(passwordName, passwordDetail);
+        const passwordAction = document.createElement("a");
+        passwordAction.href = "/profile/chpass";
+        passwordAction.textContent = data.hasPassword ? "Change" : "Set password";
+        passwordAction.className = "connected-account-action";
+        passwordRow.append(passwordCopy, passwordAction);
+        connectedAccountsList.append(passwordRow);
+      } catch (error) {
+        console.error("Could not load connected accounts:", error);
+        connectedAccountsList.textContent = "Could not load connected accounts.";
+      }
+    }
+
     let currentuser = null;
     document.querySelector("#user-preview-toggle").checked = localStorage.getItem("user-preview") !== "off";
     document.querySelector("#wordmark-icon-toggle").checked = localStorage.getItem("wordmark-icon") === "on";
@@ -143,10 +310,25 @@
       const data = await getAuth();
       currentuser = data.user;
       if (currentuser) {
+        document.querySelector(".connected-accounts").hidden = false;
         document.querySelector("#mature").checked = currentuser.mature;
         document.querySelector("#signedin-banner-toggle").checked = !!currentuser.signedinbanner;
         document.querySelector("#anonymous-toggle").checked = !!currentuser.anonymous;
         // document.querySelector("#allow-userdata-toggle").checked = !!currentuser.allowuserdata;
+
+        await loadConnectedAccounts();
+
+        const params = new URLSearchParams(location.search);
+        if (params.get("accounts") === "linked") showConnectedAccountsMessage("Account connected.");
+        const oauthErrors = {
+          identity_in_use: "That external account is already connected to another WatermelonKatana account.",
+          provider_already_linked: "An account from that provider is already connected here. Disconnect it first.",
+          failed: "The provider could not complete account linking.",
+          cancelled: "Account linking was cancelled.",
+        };
+        if (oauthErrors[params.get("oauthError")]) {
+          showConnectedAccountsMessage(oauthErrors[params.get("oauthError")]);
+        }
       }
     })();
 

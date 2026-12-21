@@ -41,12 +41,12 @@ const UserSchema = new Mongoose.Schema({
   email: {
     type: String,
     unique: true,
+    sparse: true,
     maxlength: 500,
   },
   password: {
     type: String,
     minlength: 6,
-    required: true,
   },
   avatar: {
     type: String,
@@ -165,6 +165,7 @@ const UserSchema = new Mongoose.Schema({
       const container = {};
       container.username = this.username;
       container.verified = this.verified === true || (this.verified === undefined && !!this.email);
+      if (full) container.hasPassword = !!this.password;
       container.showEmail = !!this.showEmail;
       if (full || this.showEmail) container.email = this.email || "";
       container.avatar = this.avatar;

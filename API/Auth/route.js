@@ -4,6 +4,14 @@ const ratelimit = require("express-rate-limit");
 
 const { register, login, update, updateRole, verifybadge, deleteUser, deleteSelf, listUsers, userdata, check, changePassword, follow, unfollow } = require("./auth");
 const { sendVerification, verifyUser, sendPasswordReset, resetPassword } = require("./verify");
+const {
+  startLogin: startOAuthLogin,
+  startLink: startOAuthLink,
+  callback: oauthCallback,
+  registerOAuth,
+  listIdentities,
+  unlinkIdentity,
+} = require("./oauth");
 const { adminAuth, userAuth, checkAuth, checkFormToken } = require("../../Middleware/auth");
 
 const authlimiter = ratelimit({
@@ -13,6 +21,12 @@ const authlimiter = ratelimit({
 });
 
 router.route("/register").post(authlimiter, checkFormToken, register);
+router.route("/oauth/register").post(authlimiter, checkFormToken, registerOAuth);
+router.route("/oauth/identities").get(userAuth, listIdentities);
+router.route("/oauth/:provider/link").get(userAuth, startOAuthLink);
+router.route("/oauth/:provider/callback").get(authlimiter, oauthCallback);
+router.route("/oauth/:provider").get(authlimiter, startOAuthLogin);
+router.route("/oauth/:provider").delete(authlimiter, userAuth, unlinkIdentity);
 router.route("/login").post(authlimiter, login);
 router.route("/changePassword").post(authlimiter, userAuth, changePassword);
 router.route("/update").put(userAuth, update);
