@@ -397,7 +397,7 @@ function getTrustedVerifiedEmail(provider, identity) {
   const email = typeof identity.email === "string"
     ? identity.email.trim().toLowerCase()
     : "";
-  if (!email || email.length > 500 || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) {
+  if (!email || email.length > 500 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     return "";
   }
   return email;
