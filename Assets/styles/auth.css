@@ -28,8 +28,9 @@ body.auth-page {
 
 .auth-mark {
   position: relative;
-  display: inline-block;
-  margin-bottom: 8px;
+  display: block;
+  width: fit-content;
+  margin: 0 auto 8px;
   color: var(--palette-primary);
   font-family: var(--title-font), sans-serif;
   font-size: 1.6rem;
