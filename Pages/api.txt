@@ -52,6 +52,7 @@ Project API
         /api/project/unfavorite/<id:project id> User
         /api/project/feature/<id:project id> Admin
         /api/project/unfeature/<id:project id> Admin
+        /api/project/content-locks/<id:project id> Admin { matureLocked?: <bool>, visibilityLocked?: <bool> }
         /api/project/comment/<id:project id>/upvote User ?index=<int>
         /api/project/comment/<id:project id>/downvote User ?index=<int>
     [POST]
