@@ -20,6 +20,31 @@
 
     <div class="auth-error" role="alert" aria-live="polite"></div>
 
+
+    <div class="auth-notice auth-hidden" id="oauthNotice">
+      Your external account is verified. Choose a WatermelonKatana username and accept the Terms of Service to finish creating your account.
+    </div>
+
+    <form id="registerForm" class="auth-form">
+      <label for="username">Username</label>
+      <input type="text" id="username" name="username" autocomplete="username" maxlength="100" required>
+
+      <div class="password-field">
+        <label for="password">Password</label>
+        <input type="password" id="password" name="password" autocomplete="new-password" required>
+      </div>
+      <div class="password-field">
+        <label for="password2">Repeat password</label>
+        <input type="password" id="password2" name="password2" autocomplete="new-password" required>
+      </div>
+
+      <div class="auth-terms">
+        <input type="checkbox" id="agreedTos" required>
+        <label for="agreedTos">I agree to the <a href="/faq?page=terms_of_service" target="_blank" rel="noopener">Terms of Service</a>.</label>
+      </div>
+      <input class="auth-submit" type="submit" value="Create account">
+    </form>
+
     <div class="auth-providers" id="oauthProviders" aria-label="Create an account with another service">
       <a class="auth-provider-button" id="googleSignIn" href="/api/auth/oauth/google">
         <span class="auth-provider-icon" aria-hidden="true">
@@ -54,30 +79,6 @@
     </div>
 
     <div class="auth-divider" id="authDivider">OR</div>
-
-    <div class="auth-notice auth-hidden" id="oauthNotice">
-      Your external account is verified. Choose a WatermelonKatana username and accept the Terms of Service to finish creating your account.
-    </div>
-
-    <form id="registerForm" class="auth-form">
-      <label for="username">Username</label>
-      <input type="text" id="username" name="username" autocomplete="username" maxlength="100" required>
-
-      <div class="password-field">
-        <label for="password">Password</label>
-        <input type="password" id="password" name="password" autocomplete="new-password" required>
-      </div>
-      <div class="password-field">
-        <label for="password2">Repeat password</label>
-        <input type="password" id="password2" name="password2" autocomplete="new-password" required>
-      </div>
-
-      <div class="auth-terms">
-        <input type="checkbox" id="agreedTos" required>
-        <label for="agreedTos">I agree to the <a href="/faq?page=terms_of_service" target="_blank" rel="noopener">Terms of Service</a>.</label>
-      </div>
-      <input class="auth-submit" type="submit" value="Create account">
-    </form>
 
     <div class="auth-links">
       <span>Already have an account? <a href="/login">Sign in</a></span>
