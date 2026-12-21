@@ -109,7 +109,7 @@
 <body>
   <script src="/scripts/navbar.js"></script>
   <h1> Configuration Preferences </h1>
-  <section class="connected-accounts" aria-labelledby="connectedAccountsHeading">
+  <section class="connected-accounts" aria-labelledby="connectedAccountsHeading" hidden>
     <h2 id="connectedAccountsHeading">Connected accounts</h2>
     <p>Link external accounts to sign in to the same WatermelonKatana account. Disconnecting an account is only allowed while another sign-in method remains available.</p>
     <div id="connectedAccountsList" aria-live="polite">Loading connected accounts…</div>
@@ -310,23 +310,25 @@
       const data = await getAuth();
       currentuser = data.user;
       if (currentuser) {
+        document.querySelector(".connected-accounts").hidden = false;
         document.querySelector("#mature").checked = currentuser.mature;
         document.querySelector("#signedin-banner-toggle").checked = !!currentuser.signedinbanner;
         document.querySelector("#anonymous-toggle").checked = !!currentuser.anonymous;
         // document.querySelector("#allow-userdata-toggle").checked = !!currentuser.allowuserdata;
-      }
-      await loadConnectedAccounts();
 
-      const params = new URLSearchParams(location.search);
-      if (params.get("accounts") === "linked") showConnectedAccountsMessage("Account connected.");
-      const oauthErrors = {
-        identity_in_use: "That external account is already connected to another WatermelonKatana account.",
-        provider_already_linked: "An account from that provider is already connected here. Disconnect it first.",
-        failed: "The provider could not complete account linking.",
-        cancelled: "Account linking was cancelled.",
-      };
-      if (oauthErrors[params.get("oauthError")]) {
-        showConnectedAccountsMessage(oauthErrors[params.get("oauthError")]);
+        await loadConnectedAccounts();
+
+        const params = new URLSearchParams(location.search);
+        if (params.get("accounts") === "linked") showConnectedAccountsMessage("Account connected.");
+        const oauthErrors = {
+          identity_in_use: "That external account is already connected to another WatermelonKatana account.",
+          provider_already_linked: "An account from that provider is already connected here. Disconnect it first.",
+          failed: "The provider could not complete account linking.",
+          cancelled: "Account linking was cancelled.",
+        };
+        if (oauthErrors[params.get("oauthError")]) {
+          showConnectedAccountsMessage(oauthErrors[params.get("oauthError")]);
+        }
       }
     })();
 
