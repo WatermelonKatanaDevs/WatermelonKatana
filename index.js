@@ -4,7 +4,7 @@
 const express = require("express");
 const compression = require("compression");
 const fs = require("fs");
-const path = require("path");
+const { Redirecter } = require("./util/js/externalRedirect");
 const cookieParser = require("cookie-parser");
 const RateLimit = require("express-rate-limit");
 const device = require('express-device');
@@ -143,67 +143,68 @@ app.use((req, res, next) => {
  * Serve static files from the Client directory
  */
 //app.use(express.static(__dirname + "/Assets"));
-const assetsDir = path.join(__dirname, "Assets");
-const IMAGE_ASSET_EXTENSIONS = new Set([
-  ".avif",
-  ".bmp",
-  ".gif",
-  ".ico",
-  ".jpeg",
-  ".jpg",
-  ".png",
-  ".svg",
-  ".tif",
-  ".tiff",
-  ".webp"
-]);
-const IMAGE_CDN_BASE = "https://raw.githubusercontent.com/WatermelonKatanaDevs/WatermelonKatana/refs/heads/main/Assets";
+const assetRedirect = new Redirecter(app, "/Assets", "https://raw.githubusercontent.com/WatermelonKatanaDevs/WatermelonKatana/refs/heads/main/Assets");
+// const assetsDir = path.join(__dirname, "Assets");
+// const IMAGE_ASSET_EXTENSIONS = new Set([
+//   ".avif",
+//   ".bmp",
+//   ".gif",
+//   ".ico",
+//   ".jpeg",
+//   ".jpg",
+//   ".png",
+//   ".svg",
+//   ".tif",
+//   ".tiff",
+//   ".webp"
+// ]);
+// const IMAGE_CDN_BASE = "https://raw.githubusercontent.com/WatermelonKatanaDevs/WatermelonKatana/refs/heads/main/Assets";
 
-app.use((req, res, next) => {
-  if (req.method !== "GET" && req.method !== "HEAD") return next();
+// app.use((req, res, next) => {
+//   if (req.method !== "GET" && req.method !== "HEAD") return next();
 
-  let decodedPath;
-  try {
-    decodedPath = decodeURIComponent(req.path);
-  } catch {
-    return next();
-  }
-  if (decodedPath.includes("\0")) return next();
+//   let decodedPath;
+//   try {
+//     decodedPath = decodeURIComponent(req.path);
+//   } catch {
+//     return next();
+//   }
+//   if (decodedPath.includes("\0")) return next();
 
-  // Resolve the requested path and ensure it remains inside Assets.
-  const relativeRequestPath = decodedPath.replace(/^[/\\]+/, "").replace(/[\\/]+/g, path.sep);
-  const localFile = path.resolve(assetsDir, relativeRequestPath);
-  const assetRelativePath = path.relative(assetsDir, localFile);
+//   // Resolve the requested path and ensure it remains inside Assets.
+//   const relativeRequestPath = decodedPath.replace(/^[/\\]+/, "").replace(/[\\/]+/g, path.sep);
+//   const localFile = path.resolve(assetsDir, relativeRequestPath);
+//   const assetRelativePath = path.relative(assetsDir, localFile);
 
-  if (
-    assetRelativePath === ".." ||
-    assetRelativePath.startsWith(".." + path.sep) ||
-    path.isAbsolute(assetRelativePath)
-  ) {
-    return next();
-  }
+//   if (
+//     assetRelativePath === ".." ||
+//     assetRelativePath.startsWith(".." + path.sep) ||
+//     path.isAbsolute(assetRelativePath)
+//   ) {
+//     return next();
+//   }
 
-  fs.stat(localFile, (err, stats) => {
-    if (err || !stats.isFile()) return next();
+//   fs.stat(localFile, (err, stats) => {
+//     if (err || !stats.isFile()) return next();
 
-    const extension = path.extname(localFile).toLowerCase();
-    if (!IMAGE_ASSET_EXTENSIONS.has(extension)) {
-      // Serve code and other non-image assets from this server. sendFile uses
-      // the optimized build when one exists, falling back to the source file.
-      return res.sendFile(localFile);
-    }
+//     const extension = path.extname(localFile).toLowerCase();
+//     if (!IMAGE_ASSET_EXTENSIONS.has(extension)) {
+//       // Serve code and other non-image assets from this server. sendFile uses
+//       // the optimized build when one exists, falling back to the source file.
+//       return res.sendFile(localFile);
+//     }
 
-    // Image URLs use GitHub's raw file host; preserve cache-busting query strings.
-    const cdnPath = assetRelativePath
-      .split(path.sep)
-      .map(segment => encodeURIComponent(segment))
-      .join("/");
-    const queryIndex = req.originalUrl.indexOf("?");
-    const search = queryIndex !== -1 ? req.originalUrl.slice(queryIndex) : "";
+//     // Image URLs use GitHub's raw file host; preserve cache-busting query strings.
+//     const cdnPath = assetRelativePath
+//       .split(path.sep)
+//       .map(segment => encodeURIComponent(segment))
+//       .join("/");
+//     const queryIndex = req.originalUrl.indexOf("?");
+//     const search = queryIndex !== -1 ? req.originalUrl.slice(queryIndex) : "";
 
-    return res.redirect(302, IMAGE_CDN_BASE + "/" + cdnPath + search);
-  });
-});
+//     return res.redirect(302, IMAGE_CDN_BASE + "/" + cdnPath + search);
+//   });
+// });
 
 /**
  * Initialize TurboWarp with static dependencies
