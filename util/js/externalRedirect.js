@@ -62,7 +62,7 @@ class Redirecter {
       const queryIndex = req.originalUrl.indexOf("?");
       const search = queryIndex !== -1 ? req.originalUrl.slice(queryIndex) : "";
 
-      return res.redirect(302, IMAGE_CDN_BASE + "/" + cdnPath + search);
+      return res.redirect(302, this.pathExtension + "/" + cdnPath + search);
     });
   }
 }
