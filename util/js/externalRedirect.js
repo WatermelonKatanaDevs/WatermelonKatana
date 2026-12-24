@@ -16,8 +16,8 @@ const IMAGE_ASSET_EXTENSIONS = new Set([
 ]);
 
 class Redirecter {
-  constructor(app, base, rebase) {
-    this.assetsDir = path.join(__dirname, base);
+  constructor(app, root, base, rebase) {
+    this.assetsDir = path.join(root, base);
     this.pathExtension = rebase;
     app.use(this.redirectService.bind(this));
   }
