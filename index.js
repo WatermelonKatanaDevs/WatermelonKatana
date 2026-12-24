@@ -143,7 +143,7 @@ app.use((req, res, next) => {
  * Serve static files from the Client directory
  */
 //app.use(express.static(__dirname + "/Assets"));
-const assetRedirect = new Redirecter(app, "/Assets", "https://raw.githubusercontent.com/WatermelonKatanaDevs/WatermelonKatana/refs/heads/main/Assets");
+const assetRedirect = new Redirecter(app, "Assets", "https://raw.githubusercontent.com/WatermelonKatanaDevs/WatermelonKatana/refs/heads/main/Assets");
 // const assetsDir = path.join(__dirname, "Assets");
 // const IMAGE_ASSET_EXTENSIONS = new Set([
 //   ".avif",
