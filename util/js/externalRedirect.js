@@ -19,7 +19,7 @@ class Redirecter {
   constructor(app, base, rebase) {
     this.assetsDir = path.join(__dirname, base);
     this.pathExtension = rebase;
-    app.use(this.redirectService.bind(this));
+    app.use(this.redirectService);
   }
   redirectService(req, res, next) {
     if (req.method !== "GET" && req.method !== "HEAD") return next();
