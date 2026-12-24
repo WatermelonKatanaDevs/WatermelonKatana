@@ -4,7 +4,7 @@
 const express = require("express");
 const compression = require("compression");
 const fs = require("fs");
-const { Redirecter } = require("util/js/externalRedirect");
+const { Redirecter } = require("/util/js/externalRedirect");
 const cookieParser = require("cookie-parser");
 const RateLimit = require("express-rate-limit");
 const device = require('express-device');
