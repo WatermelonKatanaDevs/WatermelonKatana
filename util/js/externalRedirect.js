@@ -14,7 +14,7 @@ const IMAGE_ASSET_EXTENSIONS = new Set([
   ".tiff",
   ".webp"
 ]);
-class Redirecter {
+export class Redirecter {
   constructor(app, base, rebase) {
     this.assetsDir = path.join(__dirname, base);
     this.pathExtension = rebase;
@@ -66,5 +66,3 @@ class Redirecter {
     });
   }
 }
-
-exports = { Redirecter }
