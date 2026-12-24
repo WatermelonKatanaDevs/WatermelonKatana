@@ -16,10 +16,11 @@ const IMAGE_ASSET_EXTENSIONS = new Set([
 ]);
 
 class Redirecter {
-  constructor(app, root, base, rebase) {
+  constructor(app, root, base, rebase, startPath) {
     this.assetsDir = path.join(root, base);
     this.pathExtension = rebase;
-    app.use(this.redirectService.bind(this));
+    startPath = startPath || "";
+    app.use(startPath, this.redirectService.bind(this));
   }
   redirectService(req, res, next) {
     if (req.method !== "GET" && req.method !== "HEAD") return next();
