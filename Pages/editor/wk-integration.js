@@ -1598,6 +1598,8 @@
                 <div class="wk-checks">
                   <label class="wk-check"><input type="checkbox" id="wk-project-mature"> Mature</label>
                   <label class="wk-check"><input type="checkbox" id="wk-project-hidden"> Hidden</label>
+                  <div data-mature-lock-notice hidden style="font-size:12px;opacity:.7;">Mature status is locked by an administrator.</div>
+                  <div data-visibility-lock-notice hidden style="font-size:12px;opacity:.7;">Visibility is locked by an administrator.</div>
                 </div>
                 <div class="wk-field" style="margin-top:20px;"><label>GitHub repository</label><div class="wk-readonly" data-repository></div></div>
                 <div class="wk-field" style="margin-top:20px;">
@@ -1638,6 +1640,8 @@
         const tagsInput = card.querySelector('#wk-project-tags');
         const matureInput = card.querySelector('#wk-project-mature');
         const hiddenInput = card.querySelector('#wk-project-hidden');
+        const matureLockNotice = card.querySelector('[data-mature-lock-notice]');
+        const visibilityLockNotice = card.querySelector('[data-visibility-lock-notice]');
         const thumbPreview = card.querySelector('[data-thumbnail-preview]');
         const repoEl = card.querySelector('[data-repository]');
         const optimalUseInput = card.querySelector('#wk-optimal-view-use');
@@ -1696,11 +1700,28 @@
             if (!response.ok) throw new Error(data?.error || data?.message || `Unable to load project (${response.status}).`);
             if (!data.editorProject) throw new Error('This project is not a Node Editor project.');
             loadedProject = data;
+            const authResponse = await wkHostFetch('/api/auth/check', {cache:'no-store'});
+            const authData = await authResponse.json().catch(() => ({}));
+            const canOverrideContentLocks = !!(
+              authResponse.ok &&
+              authData.auth &&
+              ['Admin', 'Uni Lover'].includes(authData.user?.role)
+            );
             nameInput.value = data.title || '';
             descInput.value = data.content || '';
             tagsInput.value = Array.isArray(data.tags) ? data.tags.join(', ') : '';
             matureInput.checked = !!data.mature;
             hiddenInput.checked = !!data.hidden;
+            matureInput.disabled = data.matureLocked === true && !canOverrideContentLocks;
+            hiddenInput.disabled = data.visibilityLocked === true && !canOverrideContentLocks;
+            matureLockNotice.hidden = data.matureLocked !== true;
+            visibilityLockNotice.hidden = data.visibilityLocked !== true;
+            matureLockNotice.textContent = canOverrideContentLocks
+              ? 'Locked for the owner; administrators can still change this setting.'
+              : 'Mature status is locked by an administrator.';
+            visibilityLockNotice.textContent = canOverrideContentLocks
+              ? 'Locked for the owner; administrators can still change this setting.'
+              : 'Visibility is locked by an administrator.';
             const optimal = data.optimalViewSize || {};
             optimalUseInput.checked = !!optimal.enabled;
             optimalWidthInput.value = Number(optimal.width) > 0 ? Number(optimal.width) : 1;

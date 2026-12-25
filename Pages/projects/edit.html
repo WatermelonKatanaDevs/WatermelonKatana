@@ -77,10 +77,12 @@
         <input type="checkbox" id="mature">
         <span class="checkbox"></span>
       </label><br>
-      <label for="hidden">Hidden
+      <div id="matureLockNotice" hidden style="font-size:.9em; opacity:.7; margin:0 0 8px 2px;">An administrator has locked this setting. Only administrators can change it.</div>
+      <label for="hidden">Hidden (unlisted)
         <input type="checkbox" id="hidden">
         <span class="checkbox"></span>
       </label><br>
+      <div id="visibilityLockNotice" hidden style="font-size:.9em; opacity:.7; margin:0 0 8px 2px;">An administrator has locked this setting. Only administrators can change it.</div>
       <div id="optimalViewSize" style="margin-top:16px; padding:16px; border:1px solid var(--palette-background-item); border-radius:8px;">
         <label style="display:block; margin-bottom:10px;">Optimal View Size</label>
         <label for="optimal-view-use">
@@ -112,6 +114,12 @@
           <button type="button" id="featureProjectBtn"></button>
           <button type="button" id="verifyProjectBtn"></button>
         </div>
+        <div style="margin-top:14px; font-weight:600;">Content setting locks</div>
+        <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:8px;">
+          <button type="button" id="lockMatureBtn"></button>
+          <button type="button" id="lockVisibilityBtn"></button>
+        </div>
+        <div style="margin-top:6px; font-size:.9em; opacity:.7;">These locks only restrict the corresponding setting. Owners can continue editing all other project details.</div>
         <div id="adminStatus" style="margin-top:10px;"></div>
       </div>
     </form>
@@ -163,9 +171,16 @@
       const adminControls = document.querySelector("#adminControls");
       const featureProjectBtn = document.querySelector("#featureProjectBtn");
       const verifyProjectBtn = document.querySelector("#verifyProjectBtn");
+      const lockMatureBtn = document.querySelector("#lockMatureBtn");
+      const lockVisibilityBtn = document.querySelector("#lockVisibilityBtn");
+      const matureLockNotice = document.querySelector("#matureLockNotice");
+      const visibilityLockNotice = document.querySelector("#visibilityLockNotice");
       const adminStatus = document.querySelector("#adminStatus");
       let projectFeatured = false;
       let projectVerified = false;
+      let projectMatureLocked = false;
+      let projectVisibilityLocked = false;
+      let currentUserIsAdmin = false;
 
       async function githubConfig() {
         await fetch('/editor/workers.json', {cache:'no-store'}).then(async response => {
@@ -243,6 +258,15 @@
       function updateAdminButtons() {
         featureProjectBtn.textContent = projectFeatured ? "Unfeature Project" : "Feature Project";
         verifyProjectBtn.textContent = projectVerified ? "Remove Blue-check" : "Enable Blue-check";
+        lockMatureBtn.textContent = projectMatureLocked ? "Unlock Mature Status" : "Lock Mature Status";
+        lockVisibilityBtn.textContent = projectVisibilityLocked ? "Unlock Visibility" : "Lock Visibility";
+      }
+
+      function updateContentLockInputs() {
+        mature.disabled = projectMatureLocked && !currentUserIsAdmin;
+        hidden.disabled = projectVisibilityLocked && !currentUserIsAdmin;
+        matureLockNotice.hidden = !mature.disabled;
+        visibilityLockNotice.hidden = !hidden.disabled;
       }
 
       async function updateProjectFlag(type, enabled) {
@@ -269,8 +293,35 @@
       featureProjectBtn.onclick = () => updateProjectFlag("featured", !projectFeatured);
       verifyProjectBtn.onclick = () => updateProjectFlag("verified", !projectVerified);
 
+      async function updateProjectLock(field, locked) {
+        const button = field === "matureLocked" ? lockMatureBtn : lockVisibilityBtn;
+        button.disabled = true;
+        adminStatus.textContent = locked ? "Locking setting…" : "Unlocking setting…";
+        try {
+          const response = await fetch("/api/project/content-locks/" + pid, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ [field]: locked })
+          });
+          const data = await response.json().catch(() => ({}));
+          if (!response.ok) throw new Error(data.error || data.message || "Unable to update project setting lock.");
+          projectMatureLocked = !!data.matureLocked;
+          projectVisibilityLocked = !!data.visibilityLocked;
+          updateAdminButtons();
+          updateContentLockInputs();
+          adminStatus.textContent = "Updated.";
+        } catch (err) {
+          adminStatus.textContent = err.message || String(err);
+        } finally {
+          button.disabled = false;
+        }
+      }
+
       location.path = location.pathname.split("/");
       const pid = location.path[2];
+
+      lockMatureBtn.onclick = () => updateProjectLock("matureLocked", !projectMatureLocked);
+      lockVisibilityBtn.onclick = () => updateProjectLock("visibilityLocked", !projectVisibilityLocked);
 
       const discardbtn = document.querySelector("#discardbtn");
       discardbtn.onclick = () => {
@@ -345,11 +396,13 @@
         }
         projectFeatured = !!data.featured;
         projectVerified = !!data.verified;
+        projectMatureLocked = !!data.matureLocked;
+        projectVisibilityLocked = !!data.visibilityLocked;
         updateAdminButtons();
         const auth = await getAuth();
-        if (auth.auth && auth.user && ["Admin", "Uni Lover"].includes(auth.user.role)) {
-          adminControls.style.display = "";
-        }
+        currentUserIsAdmin = !!(auth.auth && auth.user && ["Admin", "Uni Lover"].includes(auth.user.role));
+        if (currentUserIsAdmin) adminControls.style.display = "";
+        updateContentLockInputs();
         markdownTextbox('#desc');
         renderDescriptionPreview();
         desc.addEventListener('input', renderDescriptionPreview);
