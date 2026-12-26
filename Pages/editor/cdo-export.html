@@ -289,6 +289,7 @@
       }
 
       function isTransientFetchError(error) {
+        if (error?.name === 'AbortError') return false;
         return !Number.isFinite(error?.status) || [502, 503, 504].includes(error.status);
       }
 
