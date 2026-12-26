@@ -957,7 +957,7 @@ function rewriteGameLabProjectAssetReferences(projectCode, projectId, assetPaths
         const segments = name.split('/');
         const hasInvalidSegment = segments.some(segment =>
           !segment || segment === '.' || segment === '..' ||
-          /^(?:\\.|%2e){1,2}$/i.test(segment)
+          /^(?:\.|%2e){1,2}$/i.test(segment)
         );
 
         if (!name || name.length > 128 || hasInvalidSegment ||
