@@ -280,31 +280,67 @@
         return table;
       })();
 
-      async function corsFetch(url, options = {}) {
-        let directError;
+      function isRawGithubUrl(url) {
         try {
-          const response = await fetch(url, options);
-          if (response.ok) return response;
-          directError = new Error('HTTP ' + response.status + ' ' + response.statusText);
-        } catch (error) {
-          directError = error;
+          return new URL(url).hostname.toLowerCase() === 'raw.githubusercontent.com';
+        } catch (_) {
+          return false;
         }
+      }
 
-        const proxyUrl = new URL('https://proxy.watermelonkatana.workers.dev/');
-        proxyUrl.searchParams.set('url', url);
-        try {
-          const response = await fetch(proxyUrl, options);
-          if (!response.ok) {
-            const responseText = await response.text();
-            const detail = responseText.trim().slice(0, 300);
-            throw new Error('HTTP ' + response.status + ' ' + response.statusText + (detail ? ': ' + detail : ''));
+      function isTransientFetchError(error) {
+        if (error?.name === 'AbortError') return false;
+        return !Number.isFinite(error?.status) || [502, 503, 504].includes(error.status);
+      }
+
+      async function corsFetch(url, options = {}) {
+        const fetchOnce = async () => {
+          let directError;
+          try {
+            const response = await fetch(url, options);
+            if (response.ok) return response;
+            directError = new Error('HTTP ' + response.status + ' ' + response.statusText);
+            directError.status = response.status;
+          } catch (error) {
+            directError = error;
           }
-          return response;
-        } catch (proxyError) {
-          throw new Error(
-            'Direct request failed (' + (directError?.message || String(directError)) +
-            '). Proxy request failed (' + (proxyError?.message || String(proxyError)) + ').'
-          );
+
+          const proxyUrl = new URL('https://proxy.watermelonkatana.workers.dev/');
+          proxyUrl.searchParams.set('url', url);
+          try {
+            const response = await fetch(proxyUrl, options);
+            if (!response.ok) {
+              const responseText = await response.text();
+              const detail = responseText.trim().slice(0, 300);
+              const error = new Error('HTTP ' + response.status + ' ' + response.statusText + (detail ? ': ' + detail : ''));
+              error.status = response.status;
+              throw error;
+            }
+            return response;
+          } catch (proxyError) {
+            const error = new Error(
+              'Direct request failed (' + (directError?.message || String(directError)) +
+              '). Proxy request failed (' + (proxyError?.message || String(proxyError)) + ').'
+            );
+            error.directError = directError;
+            error.proxyError = proxyError;
+            throw error;
+          }
+        };
+
+        try {
+          return await fetchOnce();
+        } catch (error) {
+          const directError = error?.directError;
+          const proxyError = error?.proxyError;
+          const shouldRetry = isRawGithubUrl(url) &&
+            directError && proxyError &&
+            isTransientFetchError(directError) &&
+            isTransientFetchError(proxyError);
+          if (!shouldRetry) throw error;
+
+          await new Promise(resolve => setTimeout(resolve, 10000));
+          return fetchOnce();
         }
       }
 
@@ -916,8 +952,39 @@ function rewriteGameLabProjectAssetReferences(projectCode, projectId, assetPaths
         return rewrittenCode;
       }
 
+      function normalizeGameLabAnimationName(value) {
+        const name = String(value || '').trim();
+        const segments = name.split('/');
+        const hasInvalidSegment = segments.some(segment =>
+          !segment || segment === '.' || segment === '..' ||
+          /^(?:\.|%2e){1,2}$/i.test(segment)
+        );
+
+        if (!name || name.length > 128 || hasInvalidSegment ||
+            name.indexOf(String.fromCharCode(92)) !== -1 ||
+            /^[a-z]:/i.test(name) || /[\x00-\x1f\x7f]/.test(name)) {
+          throw new Error('Code.org returned an invalid Game Lab animation name: ' + name);
+        }
+
+        return name;
+      }
+
+      function registerGameLabAnimationArchivePath(paths, archivePath) {
+        for (const existingPath of paths) {
+          if (existingPath === archivePath ||
+              existingPath.startsWith(archivePath + '/') ||
+              archivePath.startsWith(existingPath + '/')) {
+            throw new Error(
+              'Game Lab animation files would conflict in the export archive: ' +
+              existingPath + ' and ' + archivePath
+            );
+          }
+        }
+        paths.add(archivePath);
+      }
+
             async function createGameLabPiskelFile(animation, imageData) {
-        const animationName = String(animation.name || '').trim();
+        const animationName = normalizeGameLabAnimationName(animation.name);
         const frameWidth = Number(animation.frameSize?.x);
         const frameHeight = Number(animation.frameSize?.y);
         const columns = Number(animation.exportFrameLayout?.x);
@@ -1041,10 +1108,7 @@ function rewriteGameLabProjectAssetReferences(projectCode, projectId, assetPaths
           if (!animation) {
             throw new Error('Animation metadata is missing for key: ' + key);
           }
-          const name = String(animation.name || '').trim();
-          if (!name || name.length > 128 || name === '.' || name === '..' || name.includes('/') || name.indexOf(String.fromCharCode(92)) !== -1 || /[\x00-\x1f]/.test(name)) {
-            throw new Error('Code.org returned an invalid Game Lab animation name: ' + name);
-          }
+          const name = normalizeGameLabAnimationName(animation.name);
           if (Object.prototype.hasOwnProperty.call(animationData, name)) {
             throw new Error('Code.org returned duplicate Game Lab animation names: ' + name);
           }
@@ -1205,19 +1269,15 @@ function rewriteGameLabProjectAssetReferences(projectCode, projectId, assetPaths
                 throw new Error('Animation metadata is missing for key: ' + key);
               }
 
-              const animationName = String(animation.name || '').trim();
-              if (!animationName || animationName.length > 128 || animationName === '.' || animationName === '..' || animationName.includes('/') || animationName.indexOf(String.fromCharCode(92)) !== -1 || /[\x00-\x1f]/.test(animationName)) {
-                throw new Error('Code.org returned an invalid Game Lab animation name: ' + animationName);
-              }
+              const animationName = normalizeGameLabAnimationName(animation.name);
 
               const sourceUrl = animation.sourceUrl
                 ? new URL(animation.sourceUrl, CODE_ORG_BASE + '/').href
                 : CODE_ORG_BASE + '/v3/animations/' + encodeURIComponent(projectId) + '/' + encodeURIComponent(key) + '.png';
               const archivePath = 'animations/' + animationName + '.png';
-              if (animationPaths.has(archivePath)) {
-                throw new Error('Code.org returned a duplicate Game Lab animation key: ' + key);
-              }
-              animationPaths.add(archivePath);
+              const piskelArchivePath = archivePath + '.piskel';
+              registerGameLabAnimationArchivePath(animationPaths, archivePath);
+              registerGameLabAnimationArchivePath(animationPaths, piskelArchivePath);
               updateStatus('Downloading animation ' + (offset + batchIndex + 1) +
                 ' of ' + animationList.orderedKeys.length + ': ' + key,
                 40 + 11 * ((offset + batchIndex + 1) / Math.max(animationList.orderedKeys.length, 1)));
@@ -1225,6 +1285,7 @@ function rewriteGameLabProjectAssetReferences(projectCode, projectId, assetPaths
               return {
                 key,
                 archivePath,
+                piskelArchivePath,
                 data: await fetchBinary(sourceUrl)
               };
             }));
@@ -1247,7 +1308,7 @@ function rewriteGameLabProjectAssetReferences(projectCode, projectId, assetPaths
               files.push({name:animationFile.archivePath, data:animationFile.data});
               updateStatus('Creating Piskel companion for animation: ' + animation.name, 52);
               files.push({
-                name: 'animations/' + animation.name + '.png.piskel',
+                name: animationFile.piskelArchivePath,
                 data: await createGameLabPiskelFile(animation, animationFile.data)
               });
             }
