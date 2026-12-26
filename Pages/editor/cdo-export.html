@@ -280,31 +280,66 @@
         return table;
       })();
 
-      async function corsFetch(url, options = {}) {
-        let directError;
+      function isRawGithubUrl(url) {
         try {
-          const response = await fetch(url, options);
-          if (response.ok) return response;
-          directError = new Error('HTTP ' + response.status + ' ' + response.statusText);
-        } catch (error) {
-          directError = error;
+          return new URL(url).hostname.toLowerCase() === 'raw.githubusercontent.com';
+        } catch (_) {
+          return false;
         }
+      }
 
-        const proxyUrl = new URL('https://proxy.watermelonkatana.workers.dev/');
-        proxyUrl.searchParams.set('url', url);
-        try {
-          const response = await fetch(proxyUrl, options);
-          if (!response.ok) {
-            const responseText = await response.text();
-            const detail = responseText.trim().slice(0, 300);
-            throw new Error('HTTP ' + response.status + ' ' + response.statusText + (detail ? ': ' + detail : ''));
+      function isTransientFetchError(error) {
+        return !Number.isFinite(error?.status) || [502, 503, 504].includes(error.status);
+      }
+
+      async function corsFetch(url, options = {}) {
+        const fetchOnce = async () => {
+          let directError;
+          try {
+            const response = await fetch(url, options);
+            if (response.ok) return response;
+            directError = new Error('HTTP ' + response.status + ' ' + response.statusText);
+            directError.status = response.status;
+          } catch (error) {
+            directError = error;
           }
-          return response;
-        } catch (proxyError) {
-          throw new Error(
-            'Direct request failed (' + (directError?.message || String(directError)) +
-            '). Proxy request failed (' + (proxyError?.message || String(proxyError)) + ').'
-          );
+
+          const proxyUrl = new URL('https://proxy.watermelonkatana.workers.dev/');
+          proxyUrl.searchParams.set('url', url);
+          try {
+            const response = await fetch(proxyUrl, options);
+            if (!response.ok) {
+              const responseText = await response.text();
+              const detail = responseText.trim().slice(0, 300);
+              const error = new Error('HTTP ' + response.status + ' ' + response.statusText + (detail ? ': ' + detail : ''));
+              error.status = response.status;
+              throw error;
+            }
+            return response;
+          } catch (proxyError) {
+            const error = new Error(
+              'Direct request failed (' + (directError?.message || String(directError)) +
+              '). Proxy request failed (' + (proxyError?.message || String(proxyError)) + ').'
+            );
+            error.directError = directError;
+            error.proxyError = proxyError;
+            throw error;
+          }
+        };
+
+        try {
+          return await fetchOnce();
+        } catch (error) {
+          const directError = error?.directError;
+          const proxyError = error?.proxyError;
+          const shouldRetry = isRawGithubUrl(url) &&
+            directError && proxyError &&
+            isTransientFetchError(directError) &&
+            isTransientFetchError(proxyError);
+          if (!shouldRetry) throw error;
+
+          await new Promise(resolve => setTimeout(resolve, 10000));
+          return fetchOnce();
         }
       }
 
