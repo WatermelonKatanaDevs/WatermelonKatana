@@ -575,7 +575,7 @@ html[data-theme="light"] .mum-overlay {
     if (opts.userId) return Promise.resolve(opts.userId);
     return getJson("/api/auth/check").then(function (d) {
       var u = (d && (d.user || d.data)) || d || {};
-      return u._id || u.id || u.uid || "";
+      return u.username || "";
     }).catch(function () { return ""; });
   }
 
