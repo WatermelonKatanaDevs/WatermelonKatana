@@ -516,6 +516,172 @@ html[data-theme="light"] .mum-overlay {
     }
   });
 
+  // ---- My uploads: pick from already uploaded media ----
+  // Paste INSIDE the uploader's (function (global) { ... }),
+  // directly above the line:  global.MobileUpload = {
+  DEFAULTS.library = true;   // false = hide the option
+  DEFAULTS.userId = "";      // set this if your user id isn't detected
+  DEFAULTS.listEndpoint = "/api/media/list";
+
+  var libStyle = doc.createElement("style");
+  libStyle.textContent =
+    ".mum-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(90px,1fr));gap:8px;max-height:50vh;overflow:auto;margin:0 0 12px}" +
+    ".mum-grid button{aspect-ratio:1;padding:0;border:2px solid transparent;border-radius:10px;overflow:hidden;background:var(--mum-code);cursor:pointer}" +
+    ".mum-grid button:hover,.mum-grid button:focus-visible{border-color:#ff4d4f}" +
+    ".mum-grid img{width:100%;height:100%;object-fit:cover;display:block}" +
+    ".mum-grid p{grid-column:1/-1;margin:0}" +
+    ".mum-box .mum-actions{flex-wrap:wrap}";
+  (doc.head || doc.documentElement).appendChild(libStyle);
+
+  function libButton(text, alt, onClick) {
+    var b = doc.createElement("button");
+    b.type = "button";
+    b.textContent = text;
+    if (alt) b.className = "alt";
+    b.addEventListener("click", onClick);
+    return b;
+  }
+
+  function libModal(title) {
+    ensureUI();
+    var old = doc.getElementById("mum-modal");
+    if (old) old.remove();
+    var overlay = doc.createElement("div");
+    overlay.id = "mum-modal";
+    overlay.className = "mum-overlay";
+    var box = doc.createElement("div");
+    box.className = "mum-box";
+    box.setAttribute("role", "dialog");
+    box.setAttribute("aria-modal", "true");
+    var h = doc.createElement("h3");
+    h.textContent = title;
+    var actions = doc.createElement("div");
+    actions.className = "mum-actions";
+    box.append(h, actions);
+    overlay.appendChild(box);
+    overlay.addEventListener("click", function (e) { if (e.target === overlay) overlay.remove(); });
+    doc.body.appendChild(overlay);
+    return { overlay: overlay, box: box, actions: actions };
+  }
+
+  function getJson(url) {
+    return fetch(url).then(function (res) {
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      return res.json();
+    });
+  }
+
+  function findUserId(opts) {
+    if (opts.userId) return Promise.resolve(opts.userId);
+    return getJson("/api/auth/check").then(function (d) {
+      var u = (d && (d.user || d.data)) || d || {};
+      return u._id || u.id || u.uid || "";
+    }).catch(function () { return ""; });
+  }
+
+  function openLibrary(trigger, opts) {
+    var m = libModal("Your uploads");
+    var grid = doc.createElement("div");
+    grid.className = "mum-grid";
+    m.box.insertBefore(grid, m.actions);
+    var items = [], shown = 0, userId = "", request = 0;
+
+    var toggle = libButton("Show everyone's", true, function () { load(!toggle.mine); });
+    var more = libButton("Show more", true, render);
+    m.actions.append(toggle, more, libButton("Close", false, function () { m.overlay.remove(); }));
+
+    function message(text) {
+      var p = doc.createElement("p");
+      p.textContent = text;
+      grid.replaceChildren(p);
+    }
+
+    function render() {
+      items.slice(shown, shown + 30).forEach(function (item) {
+        var id = item._id || item.id;
+        var url = item.url || item.link ||
+          (id ? "/api/media/get/" + id + "/" + encodeURIComponent(item.name || "image") : "");
+        if (!url) return;
+        var tile = libButton("", false, function () {
+          m.overlay.remove();
+          succeed(url, trigger, opts);
+          notify(opts, "Image added", "ok", 1600);
+        });
+        tile.setAttribute("aria-label", item.name || "Uploaded image");
+        var img = doc.createElement("img");
+        img.loading = "lazy";
+        img.alt = "";
+        img.onerror = function () { tile.remove(); }; // skips non-images
+        img.src = url;
+        tile.appendChild(img);
+        grid.appendChild(tile);
+      });
+      shown += 30;
+      more.hidden = shown >= items.length;
+    }
+
+    function load(mine) {
+      var ticket = ++request;
+      toggle.mine = mine;
+      toggle.textContent = mine ? "Show everyone's" : "Show mine";
+      toggle.hidden = !userId;
+      more.hidden = true;
+      m.box.querySelector("h3").textContent = mine ? "Your uploads" : "Everyone's uploads";
+      message("Loading\u2026");
+      getJson(opts.listEndpoint + (mine ? "?poster=" + encodeURIComponent(userId) : "")).then(function (d) {
+        if (ticket !== request) return;
+        var list = Array.isArray(d) ? d : d.media || d.data || d.results || d.docs;
+        if (!Array.isArray(list)) throw new Error("Unexpected response");
+        items = list;
+        shown = 0;
+        if (!items.length) return message("Nothing uploaded yet.");
+        grid.replaceChildren();
+        render();
+      }).catch(function (e) {
+        console.error(e);
+        if (ticket === request) message("Couldn\u2019t load uploads (" + e.message + "). Close and try again.");
+      });
+    }
+
+    message("Loading\u2026");
+    toggle.hidden = more.hidden = true;
+    findUserId(opts).then(function (id) {
+      userId = id;
+      load(!!id);
+    });
+  }
+
+  // Put the option into the existing upload flows
+  var basePicker = openPicker;
+  var baseUrlPrompt = openUrlPrompt;
+
+  openChooser = function (trigger, opts) {
+    ensureUI();
+    if (busy) return notify(opts, "Still uploading\u2026", "busy");
+    var m = libModal("Add image");
+    m.actions.appendChild(libButton("Cancel", true, function () { m.overlay.remove(); }));
+    if (opts.attachLink) {
+      m.actions.appendChild(libButton("From link", true, function () { m.overlay.remove(); openUrlPrompt(trigger, opts); }));
+    }
+    if (opts.library) {
+      m.actions.appendChild(libButton("My uploads", true, function () { openLibrary(trigger, opts); }));
+    }
+    m.actions.appendChild(libButton("Choose photo", false, function () { m.overlay.remove(); basePicker(trigger, opts); }));
+  };
+
+  openPicker = function (trigger, opts) {
+    if (opts.library && !busy) openChooser(trigger, opts);
+    else basePicker(trigger, opts);
+  };
+
+  openUrlPrompt = function (trigger, opts) {
+    baseUrlPrompt(trigger, opts);
+    var actions = doc.querySelector("#mum-modal .mum-actions");
+    if (!busy && opts.library && actions) {
+      actions.prepend(libButton("My uploads", true, function () { openLibrary(trigger, opts); }));
+    }
+  };
+
   global.MobileUpload = {
     defaults: DEFAULTS,
     attach: function (id, options) {
