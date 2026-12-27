@@ -7,7 +7,6 @@ const fs = require("fs");
 const { Redirecter } = require("./util/js/externalRedirect");
 const cookieParser = require("cookie-parser");
 const RateLimit = require("express-rate-limit");
-const device = require('express-device');
 
 /*
   Local Modules
@@ -18,6 +17,7 @@ const { logInfo, logDebug, logError, logWarn } = require('./util/js/logger');
 const connectDB = require("./Database/connect");
 const { isadmin } = require("./util/js/roles");
 const { adminAuth, userAuth, checkAuth, makeFormToken } = require("./Middleware/auth");
+const { mobileDetect, mobileFormToken } = require("./Middleware/mobileDetect");
 const sendFileReplace = require("./Middleware/replace");
 const optimizedFiles = require("./Middleware/optimizedFiles");
 const { Turbo } = require("./Turbo/index");
@@ -167,37 +167,21 @@ const cldir = __dirname + "/Pages";
 /**
  * Define route handlers for serving HTML files
  */
-// Detect devices before routes so each existing URL can select its mobile presentation.
-app.use(device.capture());
+app.use(mobileDetect);
 
-function isMobileRequest(req) {
-  return req.device && (req.device.type === "phone" || req.device.type === "tablet");
-}
-
-function sendMobilePage(req, res, desktopPage) {
-  return res.sendFile(cldir + (isMobileRequest(req) ? "/mobile/mobile.html" : desktopPage));
-}
-function send404(req, res) {
-  return res.status(404).sendFile(cldir + (wantsMobile(req) ? "/mobile/mobile404.html" : "/404.html"));
-}
+const send404 = (req, res) =>
+  res.status(404).sendPage("/404.html", "/mobile/mobile404.html");
 
 
 app.get("/dashboard", (req, res) => res.sendFile(cldir + "/dashboard.html")); // Dashboard page
-app.get("/preferences", (req, res) => sendMobilePage(req, res, "/users/profile/preferences.html")); // Preferences page
-app.get("/profile", (req, res, next) => {
-  if (isMobileRequest(req)) return makeFormToken(req, res, next);
-  return next();
-}, (req, res) => {
-  if (isMobileRequest(req)) return res.sendFile(cldir + "/mobile/mobile.html");
-  return res.redirect("/profile/edit");
-}); // Mobile profile tab; desktop users use the existing profile editor
+app.get("/preferences", (req, res) => res.sendPage("/users/profile/preferences.html")); // Preferences page
+app.get("/profile", mobileFormToken, (req, res) =>
+  req.isMobile ? res.sendPage() : res.redirect("/profile/edit")
+);
 app.get("/register", makeFormToken, (req, res) => res.sendFile(cldir + "/users/auth/register.html")); // Registration page
 app.get("/login", (req, res) => res.sendFile(cldir + "/users/auth/login.html"));
 
-app.get("/", (req, res, next) => {
-  if (isMobileRequest(req)) return makeFormToken(req, res, next);
-  return next();
-}, (req, res) => sendMobilePage(req, res, "/home.html"));
+app.get("/", mobileFormToken, (req, res) => res.sendPage("/home.html"));
 
 
 /**
@@ -217,7 +201,7 @@ app.get("/logout", (req, res) => {
 });
 
 // Chat page, users only
-app.get("/chat", userAuth, (req, res) => sendMobilePage(req, res, "/chat.html"));
+app.get("/chat", userAuth, (req, res) => res.sendPage("/chat.html"));
 
 // Admin page, admins only
 app.get("/admin", adminAuth, (req, res) => res.sendFile(cldir + "/users/admin.html"));
@@ -231,7 +215,7 @@ const Users = require("./Database/model/Users"); // Users
 
 // Projects
 app.get("/gamejams", (req, res) => res.sendFile(cldir + "/projects/gamejams.html")); // game jam page
-app.get("/search", (req, res) => sendMobilePage(req, res, "/projects/search.html")); // Search page
+app.get("/search", (req, res) => res.sendPage("/projects/search.html")); // Search page
 app.get("/publish", userAuth, makeFormToken, (req, res) => res.sendFile(cldir + "/projects/publish.html")); // Publish page, users only
 const Projects = require("./Database/model/Projects");
 
@@ -383,14 +367,6 @@ app.get("/editor/project/:id", checkAuth, async (req, res) => {
 
 app.get("/editor/github-picker", userAuth, (req, res) => res.sendFile(cldir + "/editor/github-picker.html"));
 
-//Mobile helper function
-const mobileTypes = ["phone", "tablet"];
-function wantsMobile(req) {
-  if (req.query.view === "desktop") return false;
-  if (req.query.view === "mobile") return true;
-  return !!req.device && mobileTypes.includes(req.device.type);
-}
-
 app.get("/project/:id", checkAuth, makeFormToken, async (req, res) => {
   //Project page with dynamic project ID
   var proj = await Projects.findOne({ _id: req.params.id });
@@ -405,7 +381,7 @@ app.get("/project/:id", checkAuth, makeFormToken, async (req, res) => {
   if (tok && !proj.viewers.includes(tok.id)) { proj.viewers.push(tok.id) }
   proj.views = proj.viewers.length;
   //Serve mobile html
-  const page = wantsMobile(req)
+  const page = req.isMobile
     ? "./Pages/projects/mobileproject.html"
     : "./Pages/projects/project.html";
 
@@ -447,7 +423,7 @@ app.get("/project/:id/delete", userAuth, (req, res) => res.redirect("/api/projec
 app.get("/authors", (req, res) => { res.sendFile(cldir + "/authors.html") });
 
 // Posts
-app.get("/forum", (req, res) => sendMobilePage(req, res, "/forum/home.html")); // Forum Home/Search
+app.get("/forum", (req, res) => res.sendPage("/forum/home.html")); // Forum Home/Search
 app.get("/forum/post", userAuth, makeFormToken, (req, res) => res.sendFile(cldir + "/forum/publish.html")); // Publish page, users only
 const Posts = require("./Database/model/Posts"); // Post page with dynamic post ID
 app.get("/forum/discussion/:id", checkAuth, makeFormToken, async (req, res) => {
@@ -459,9 +435,9 @@ app.get("/forum/discussion/:id", checkAuth, makeFormToken, async (req, res) => {
   if (post.mature && (!tok || !user || !user.mature)) return res.status(403).sendFile(__dirname + "/Middleware/403.html");
   if (tok && !post.viewers.includes(tok.id)) { post.viewers.push(tok.id) }
   post.views = post.viewers.length;
-  if (isMobileRequest(req)) {
+  if (req.isMobile) {
     await post.save();
-    return res.sendFile(cldir + "/mobile/mobile.html");
+    return res.sendPage();
   }
   sendFileReplace(res, "./Pages/forum/discussion.html", (s) => s.replace("<!--og:meta-->", () => `
     <meta property="og:title" content="${makeLiteralChars(post.title)}"/>
@@ -503,7 +479,7 @@ app.get("/user/:name", async (req, res) => {
   const dbio = showanon ? "" : user.biography;
   const dbadges = showanon ? "" : user.badges.join(", ");
   const drole = showanon ? "Basic" : user.role;
-  const userPage = wantsMobile(req)
+  const userPage = req.isMobile
     ? "./Pages/users/mobileuser.html"
     : "./Pages/users/user.html";
   sendFileReplace(res, userPage, (s) => s.replace("<!--og:meta-->", () => `

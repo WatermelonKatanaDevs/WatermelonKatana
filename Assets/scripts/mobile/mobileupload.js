@@ -1,7 +1,7 @@
 //Mobile media uploader
 //MobileUpload.attach("buttonID", {OPTIONS HERE});        -> opens file picker / camera
 //MobileUpload.attachUrl("buttonID", {OPTIONS HERE});     -> opens "upload from link" prompt
-//MobileUpload.fromUrl("https://...", triggerElement, {OPTIONS HERE}); -> programmatic, no prompt
+//MobileUpload.fromUrl("https://...", triggerElement, {OPTIONS HERE}); -> upload from link
 (function (global) {
   "use strict";
   if (global.MobileUpload) return;
@@ -25,7 +25,7 @@
   var STATUS_HINTS = {
     400: "The server couldn\u2019t understand the upload. The file may be corrupted or in an unsupported format.",
     401: "You\u2019re not logged in, or your session expired. Try logging in again.",
-    403: "You don\u2019t have permission to upload here.",
+    403: "You don\u2019t have permission to upload here. Make sure you\u2019re logged in and have the right access.",
     404: "The upload address wasn\u2019t found. The endpoint may be wrong.",
     405: "The server doesn\u2019t accept uploads at this address.",
     408: "The upload took too long and timed out. Try a smaller file or a better connection.",
