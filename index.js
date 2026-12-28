@@ -4,7 +4,6 @@
 const express = require("express");
 const compression = require("compression");
 const fs = require("fs");
-const { Redirecter } = require("./util/js/externalRedirect");
 const cookieParser = require("cookie-parser");
 const RateLimit = require("express-rate-limit");
 
@@ -17,9 +16,10 @@ const { logInfo, logDebug, logError, logWarn } = require('./util/js/logger');
 const connectDB = require("./Database/connect");
 const { isadmin } = require("./util/js/roles");
 const { adminAuth, userAuth, checkAuth, makeFormToken } = require("./Middleware/auth");
-const { mobileDetect, mobileFormToken } = require("./Middleware/detectMobile");
+const { mobileDetect } = require("./Middleware/detectMobile");
 const sendFileReplace = require("./Middleware/replace");
 const optimizedFiles = require("./Middleware/optimizedFiles");
+const { Redirecter } = require("./util/js/externalRedirect");
 const { Turbo } = require("./Turbo/index");
 
 /*
@@ -175,13 +175,17 @@ const send404 = (req, res) =>
 
 app.get("/dashboard", (req, res) => res.sendFile(cldir + "/dashboard.html")); // Dashboard page
 app.get("/preferences", (req, res) => res.sendPage("/users/profile/preferences.html")); // Preferences page
-app.get("/profile", mobileFormToken, (req, res) =>
+
+// seems redundant? why not use the user page so your not stuck serving the same content paths in two places?
+// also makes it a lot harder to share your profile on mobile
+app.get("/profile", makeFormToken, (req, res) =>
   req.isMobile ? res.sendPage() : res.redirect("/profile/edit")
 );
+
 app.get("/register", makeFormToken, (req, res) => res.sendFile(cldir + "/users/auth/register.html")); // Registration page
 app.get("/login", (req, res) => res.sendFile(cldir + "/users/auth/login.html"));
 
-app.get("/", mobileFormToken, (req, res) => res.sendPage("/home.html"));
+app.get("/", makeFormToken, (req, res) => res.sendPage("/home.html"));
 
 
 /**

@@ -1,6 +1,5 @@
 const path = require("path");
 const device = require("express-device");
-const { makeFormToken } = require("./auth");
 
 const PAGES = path.join(__dirname, "..", "Pages");
 const MOBILE_TYPES = ["phone", "tablet"];
@@ -17,10 +16,6 @@ function detect(req, res, next) {
   next();
 }
 
-const mobileFormToken = (req, res, next) =>
-  req.isMobile ? makeFormToken(req, res, next) : next();
-
 module.exports = {
-  mobileDetect: [device.capture(), detect],
-  mobileFormToken
+  mobileDetect: [device.capture(), detect]
 };
