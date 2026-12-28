@@ -1,4 +1,4 @@
-  /* ==========================================================================
+/* ==========================================================================
     WatermelonKatana mobile app script
     Sections:
       1. DOM references & shared state
@@ -51,7 +51,7 @@
   const SWIPE_TRIGGER = 64;
   const SWIPE_MAX = 90;
   const TOTAL_PAGES = 5;
-  const TAB_PATHS = ["/", "/profile", "/search", "/forum", "/preferences"];
+  const TAB_PATHS = ["/", null, "/search", "/forum", "/preferences"];
   const FORUM_PLACEHOLDERS = {
     all: "Search title, author, or tags…",
     title: "Search by post title…",
@@ -77,7 +77,6 @@
 
   // Auth & notifications
   let authData = null;
-  let authMode = "login";
   let notifs = [];
   let serverNotifs = [];
   let deleteChain = Promise.resolve();
@@ -1570,90 +1569,15 @@ async function renderNotifs() {
     ========================================================================== */
 
   function renderProfile() {
-    if (authData && authData.auth && authData.user) {
+    if (authData?.auth && authData.user) {
       renderAccount(authData.user);
     } else {
-      renderAuthForm();
+      profileRoot.innerHTML = `
+        <h2>Profile</h2>
+        <div class="status">You need to log in to see your profile.</div>
+        <a class="auth-btn" href="/login">Log in</a>`;
     }
-  }
-
-  function renderAuthForm() {
-    const register = authMode === "register";
-    const redirect = encodeURIComponent("/");
-    profileRoot.innerHTML = `
-      <h2>${register ? "Sign up" : "Login"}</h2>
-      <div class="auth-tabs">
-        <button class="chat-tab-btn ${register ? "" : "active"}" data-mode="login">Login</button>
-        <button class="chat-tab-btn ${register ? "active" : ""}" data-mode="register">Sign up</button>
-      </div>
-      <div class="auth-error" id="auth-error" hidden></div>
-      <div class="mobile-oauth-providers">
-        <a class="auth-btn alt" href="/api/auth/oauth/google?redir=${redirect}">Continue with Google</a>
-        <a class="auth-btn alt" href="/api/auth/oauth/github?redir=${redirect}">Continue with GitHub</a>
-        <a class="auth-btn alt" href="/api/auth/oauth/microsoft?redir=${redirect}">Continue with Microsoft</a>
-      </div>
-      <div class="mobile-auth-divider">OR</div>
-      <form class="auth-form" id="auth-form">
-        <input class="auth-input" id="auth-username" type="text" placeholder="Username" required autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false">
-        <input class="auth-input" id="auth-password" type="password" placeholder="Password" required autocomplete="${register ? "new-password" : "current-password"}">
-        ${register ? '<input class="auth-input" id="auth-confirm" type="password" placeholder="Confirm password" required autocomplete="new-password"><label class="check-row"><input id="auth-terms" type="checkbox" required> I agree to the <a href="/faq?page=terms_of_service" target="_blank" rel="noopener">Terms of Service</a>.</label>' : ""}
-        <button class="auth-btn" id="auth-submit" type="submit">${register ? "Create account" : "Login"}</button>
-      </form>
-      <div class="auth-links">
-        <a href="/resetpass/email">Forgot password? Reset it</a>
-      </div>`;
-    profileRoot.querySelectorAll(".auth-tabs button").forEach(b => b.addEventListener("click", () => {
-      authMode = b.dataset.mode;
-      renderAuthForm();
-    }));
-    document.getElementById("auth-form").addEventListener("submit", submitAuth);
-  }
-
-  async function authRequest(path, username, password, acceptedTerms) {
-    const body = { username, password };
-    if (acceptedTerms !== undefined) body.acceptedTerms = acceptedTerms;
-    const res = await fetch(path, {
-      method: "POST",
-      body: JSON.stringify(body),
-      headers: { "Content-Type": "application/json" }
-    });
-    let data = {};
-    try { data = await res.json(); } catch (err) {}
-    if (res.status >= 400) {
-      throw new Error((data.message || "Something went wrong") + (data.error ? ". " + data.error : ""));
-    }
-    return data;
-  }
-
-  async function submitAuth(e) {
-    e.preventDefault();
-    const errBox = document.getElementById("auth-error");
-    const btn = document.getElementById("auth-submit");
-    const username = document.getElementById("auth-username").value.trim();
-    const password = document.getElementById("auth-password").value;
-    errBox.hidden = true;
-    if (authMode === "register" && password !== document.getElementById("auth-confirm").value) {
-      errBox.textContent = "Passwords don\u2019t match.";
-      errBox.hidden = false;
-      return;
-    }
-    btn.disabled = true;
-    try {
-      if (authMode === "register") {
-        if (!document.getElementById("auth-terms").checked) {
-          throw new Error("You must agree to the Terms of Service.");
-        }
-        await authRequest("/api/auth/register", username, password, true);
-      }
-      await authRequest("/api/auth/login", username, password);
-      await loadAuth();
-      renderProfile();
-      renderSettings();
-    } catch (err) {
-      errBox.textContent = err.message;
-      errBox.hidden = false;
-      btn.disabled = false;
-    }
+    syncProfileUrl();
   }
 
   function renderAccount(u) {
@@ -2146,8 +2070,22 @@ async function renderNotifs() {
     13. PAGE NAVIGATION & SWIPE BETWEEN TABS
     ========================================================================== */
 
+  // The profile tab is /user/<name> when logged in, and plain / when logged out
+  function tabPath(index) {
+    if (index !== 1) return TAB_PATHS[index];
+    const name = authData?.auth ? authData.user?.username : null;
+    return name ? "/user/" + encodeURIComponent(name) : "/";
+  }
+
+  // Fix the URL if auth changes while the profile tab is showing
+  function syncProfileUrl() {
+    if (currentIndex !== 1 || history.state?.post || history.state?.compose) return;
+    history.replaceState({ ...history.state, tab: 1 }, "", tabPath(1));
+  }
+
   function pageForPath(path = location.pathname) {
     if (path === "/forum" || path === "/chat" || path.startsWith("/forum/discussion/")) return 3;
+    if (path.startsWith("/user/") || (path === "/" && history.state?.tab === 1)) return 1;
     const page = TAB_PATHS.indexOf(path);
     return page === -1 ? 0 : page;
   }
@@ -2165,8 +2103,8 @@ async function renderNotifs() {
     currentIndex = index;
     track.classList.add("animate");
     updateSlidePosition();
-    const path = TAB_PATHS[index];
-    if (location.pathname !== path) history.pushState({ tab: index }, "", path);
+    const path = tabPath(index);
+    if (location.pathname !== path || (history.state?.tab ?? pageForPath()) !== index) history.pushState({ tab: index }, "", path);
     if (index === 3) syncChatTab(path);
   }
 
@@ -2238,6 +2176,7 @@ async function renderNotifs() {
     closeAbout();
     currentIndex = pageForPath();
     updateSlidePosition();
+    syncProfileUrl();
     syncChatTab();
     const match = location.pathname.match(/^\/forum\/discussion\/([^/]+)$/);
     if (match) openPost(decodeURIComponent(match[1]));

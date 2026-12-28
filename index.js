@@ -176,12 +176,6 @@ const send404 = (req, res) =>
 app.get("/dashboard", (req, res) => res.sendFile(cldir + "/dashboard.html")); // Dashboard page
 app.get("/preferences", (req, res) => res.sendPage("/users/profile/preferences.html")); // Preferences page
 
-// seems redundant? why not use the user page so your not stuck serving the same content paths in two places?
-// also makes it a lot harder to share your profile on mobile
-app.get("/profile", makeFormToken, (req, res) =>
-  req.isMobile ? res.sendPage() : res.redirect("/profile/edit")
-);
-
 app.get("/register", makeFormToken, (req, res) => res.sendFile(cldir + "/users/auth/register.html")); // Registration page
 app.get("/login", (req, res) => res.sendFile(cldir + "/users/auth/login.html"));
 
