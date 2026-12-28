@@ -19,7 +19,7 @@ const { adminAuth, userAuth, checkAuth, makeFormToken } = require("./Middleware/
 const { mobileDetect } = require("./Middleware/detectMobile");
 const sendFileReplace = require("./Middleware/replace");
 const optimizedFiles = require("./Middleware/optimizedFiles");
-const { Redirecter } = require("./util/js/externalRedirect");
+const { Redirecter } = require("./Middleware/externalRedirect");
 const { Turbo } = require("./Turbo/index");
 
 /*
