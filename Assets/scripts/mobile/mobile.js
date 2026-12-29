@@ -2074,7 +2074,7 @@ async function renderNotifs() {
   function tabPath(index) {
     if (index !== 1) return TAB_PATHS[index];
     const name = authData?.auth ? authData.user?.username : null;
-    return name ? "/user/" + encodeURIComponent(name) : "/";
+    return name ? "/user/" + encodeURIComponent(name) : "/login";
   }
 
   // Fix the URL if auth changes while the profile tab is showing
