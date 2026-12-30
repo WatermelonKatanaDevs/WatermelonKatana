@@ -36,7 +36,15 @@ const ProjectSchema = new Mongoose.Schema({
     type: Boolean,
     default: false,
   },
+  matureLocked: {
+    type: Boolean,
+    default: false,
+  },
   hidden: {
+    type: Boolean,
+    default: false,
+  },
+  visibilityLocked: {
     type: Boolean,
     default: false,
   },
@@ -134,7 +142,9 @@ const ProjectSchema = new Mongoose.Schema({
       container.thumbnail = this.thumbnail;
       container.tags = this.tags || [];
       container.mature = this.mature;
+      container.matureLocked = !!this.matureLocked;
       container.hidden = this.hidden;
+      container.visibilityLocked = !!this.visibilityLocked;
       container.privateRecipients = this.privateRecipients;
       container.score = this.score;
       container.views = this.views;
